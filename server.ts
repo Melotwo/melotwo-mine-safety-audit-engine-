@@ -9,11 +9,39 @@ import { GoogleGenAI } from '@google/genai';
 dotenv.config();
 
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 
 // Initialize Gemini SDK with safety checks
 const apiKey = process.env.GEMINI_API_KEY || '';
 const ai = apiKey ? new GoogleGenAI({ apiKey }) : null;
+
+// Trust reverse proxies (Cloudflare, Google Cloud Load Balancer, AWS ALB, Nginx)
+app.set('trust proxy', true);
+
+// HTTPS enforcement and SSL protocol header protection
+app.use((req, res, next) => {
+  // If request is forwarded over insecure HTTP on a production domain, redirect to HTTPS
+  const forwardedProto = req.headers['x-forwarded-proto'];
+  const host = req.headers.host || '';
+  
+  if (
+    process.env.NODE_ENV === 'production' &&
+    forwardedProto === 'http' &&
+    !host.includes('localhost') &&
+    !host.includes('127.0.0.1')
+  ) {
+    return res.redirect(301, `https://${host}${req.url}`);
+  }
+
+  // Security & TLS Transport Headers
+  res.header('X-Content-Type-Options', 'nosniff');
+  res.header('X-XSS-Protection', '1; mode=block');
+  if (req.secure || forwardedProto === 'https') {
+    res.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');
+  }
+
+  next();
+});
 
 // CORS & OPTIONS Handling for pre-flight requests and API robustness
 app.use((req, res, next) => {
