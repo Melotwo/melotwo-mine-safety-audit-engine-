@@ -38,12 +38,12 @@ import { FmeaModule } from './components/FmeaModule';
 import { WracModule } from './components/WracModule';
 import { Section21OemVault } from './components/Section21OemVault';
 import { CsvImportModal } from './components/CsvImportModal';
-import { InspectorConflictResolver, OfflineAuditNoteItem, ConflictResolutionChoice, OfflineSyncDashboard, PayPalKeyConfigModal, PayPalEFTCheckoutModal } from './components';
+import { InspectorConflictResolver, OfflineAuditNoteItem, ConflictResolutionChoice, OfflineSyncDashboard, PayPalKeyConfigModal, PayPalEFTCheckoutModal, PreShiftGateCheck, DtraGateClearanceData, UndergroundVisualTerminal } from './components';
 import { Database, RefreshCw, Upload, LogOut, Sparkles, CheckCircle2, AlertOctagon, Download, ChevronRight, Lock, Terminal, Minimize2, Maximize2, Activity, Scale, Globe, CheckCircle, Target, ShieldAlert, ArrowRight, Check, Truck, Info, RotateCcw, Sliders, XCircle, Building2, MapPin, ChevronDown, ChevronUp, EyeOff, Filter, Layers, FileSpreadsheet, Calculator, BookOpen, Smartphone, Wifi, WifiOff, Save, HardDrive, Users, Droplets, GitCompare, Pencil, X, Key, CreditCard } from 'lucide-react';
 import jsPDF from 'jspdf';
 import { sanitizeInputText } from './utils/sanitizer';
 import { DailyComplianceData } from './types';
-import { useOnlineStatus } from './utils/offlineSync';
+import { useOnlineStatus, getVisualEvidenceById } from './utils/offlineSync';
 
 import { ErrorBoundary } from './components/ErrorBoundary';
 
@@ -8963,9 +8963,40 @@ export const SafetyInspectorPage: React.FC<SafetyInspectorPageProps> = ({ setPag
                 setProfileFilterCategory('ISO');
                 setSelectedSector('ai_governance');
             }
+            if (typeof window !== 'undefined' && window.location.hash.includes('underground-gate')) {
+                setShowPreShiftGate(true);
+            }
         };
         window.addEventListener('hashchange', handleHashChange);
         return () => window.removeEventListener('hashchange', handleHashChange);
+    }, []);
+
+    // Pre-Shift Visual DTRA Gate Clearance State (cached offline in IndexedDB + localStorage)
+    const [dtraClearance, setDtraClearance] = useState<DtraGateClearanceData | null>(() => {
+        if (typeof window === 'undefined') return null;
+        try {
+            const raw = localStorage.getItem('melotwo_dtra_shift_cleared');
+            return raw ? (JSON.parse(raw) as DtraGateClearanceData) : null;
+        } catch {
+            return null;
+        }
+    });
+    const [showPreShiftGate, setShowPreShiftGate] = useState<boolean>(() => {
+        if (typeof window === 'undefined') return false;
+        if (window.location.hash.includes('underground-gate')) return true;
+        return !localStorage.getItem('melotwo_dtra_shift_cleared');
+    });
+
+    useEffect(() => {
+        let mounted = true;
+        getVisualEvidenceById('dtra_gate_clearance').then((rec) => {
+            if (mounted && rec?.dtraGateData) {
+                setDtraClearance(rec.dtraGateData);
+            }
+        });
+        return () => {
+            mounted = false;
+        };
     }, []);
 
     const DEFAULT_CHECKLISTS = {
@@ -11231,6 +11262,19 @@ Safety index and terminal clearance verified. The audit record status has been u
                     </div>
                 </div>
 
+                {/* Pre-Shift Visual DTRA Gate Check (Launch Clearance Screen) */}
+                {showPreShiftGate && (
+                    <PreShiftGateCheck
+                        shaftName={activeSite?.name || 'Shaft 4 • Stope 44-East'}
+                        isEffectivelyOnline={isEffectivelyOnline}
+                        onCleared={(clearance) => {
+                            setDtraClearance(clearance);
+                            setShowPreShiftGate(false);
+                        }}
+                        onSkipToSurface={() => setShowPreShiftGate(false)}
+                    />
+                )}
+
                 {/* MeloTwo Safety Terminal: 3 Compliance & Risk Control Modules Quick Nav Strip */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 bg-slate-900/40 border border-slate-800/80 rounded-2xl p-3.5 backdrop-blur-md">
                     <button
@@ -13112,119 +13156,44 @@ Safety index and terminal clearance verified. The audit record status has been u
                     </div>
                 </div>
 
-                {/* 2. SANS SECTOR CHECKLIST (Full Horizontal Focus & Dynamic Verification Matrix) */}
-                <div id="sans-sector-checklist-section" className="bg-slate-900 border border-slate-800 rounded-3xl p-6 backdrop-blur-xl shadow-xl flex flex-col gap-4 w-full">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-800/80 pb-3 gap-3">
-                        <div>
-                            <div className="flex items-center gap-2 flex-wrap">
-                                <h3 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
-                                    <CheckCircle2 className={`w-4 h-4 ${activeProfile.standard.includes('ISO') ? 'text-purple-400' : 'text-amber-500'}`} />
-                                    <span>{activeProfile.standard.includes('ISO') ? 'ISO Standards Audit Checklist' : 'SANS Sector Checklist'} &bull; {activeProfile.name}</span>
-                                </h3>
-                                <span className="text-[10px] font-mono font-bold bg-amber-500/10 border border-amber-500/20 text-amber-400 px-2.5 py-0.5 rounded-full">
-                                    {activeChecklist.filter(c => c.checked).length} / {activeChecklist.length} PASSED
-                                </span>
-                                <span className="text-[9px] font-mono font-bold px-2 py-0.5 rounded-full border bg-slate-950 text-slate-400 border-slate-800">
-                                    Full Horizontal Focus
-                                </span>
-                            </div>
-                            <p className="text-[11px] text-slate-400 mt-1 font-mono">
-                                Mandatory statutory verification vectors under {activeProfile.standard} ({activeProfile.authority})
-                            </p>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2">
-                            <button
-                                onClick={handleExportSectorChecklistPDF}
-                                id="btn-export-sector-checklist-pdf"
-                                className="text-[10px] font-bold text-slate-200 hover:text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl px-3 py-1.5 transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
-                                title="Export current sector SANS checklist as PDF report"
-                            >
-                                <Download className="w-3.5 h-3.5 text-amber-400" />
-                                <span>Export Checklist PDF</span>
-                            </button>
-                            <button
-                                onClick={() => {
-                                    setSectorChecklists(prev => ({
-                                        ...prev,
-                                        [selectedSector]: prev[selectedSector].map(item => ({ ...item, checked: true }))
-                                    }));
-                                }}
-                                className="text-[10px] font-bold text-emerald-400 hover:text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 rounded-xl px-3 py-1.5 transition-all cursor-pointer"
-                            >
-                                Pass All
-                            </button>
-                            <button
-                                onClick={() => {
-                                    setSectorChecklists(prev => ({
-                                        ...prev,
-                                        [selectedSector]: prev[selectedSector].map(item => ({ ...item, checked: false }))
-                                    }));
-                                }}
-                                className="text-[10px] font-bold text-amber-400 hover:text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-xl px-3 py-1.5 transition-all cursor-pointer"
-                            >
-                                Reset
-                            </button>
-                            <button
-                                onClick={() => setIsChecklistCollapsed(!isChecklistCollapsed)}
-                                className="text-[10px] font-bold text-slate-300 hover:text-white bg-slate-950 hover:bg-slate-850 border border-slate-800 rounded-xl px-3 py-1.5 transition-all cursor-pointer flex items-center gap-1.5"
-                                title={isChecklistCollapsed ? "Expand Checklist" : "Collapse Checklist"}
-                            >
-                                {isChecklistCollapsed ? <ChevronDown className="w-3.5 h-3.5 text-amber-400" /> : <ChevronUp className="w-3.5 h-3.5 text-amber-400" />}
-                                <span>{isChecklistCollapsed ? 'Expand Checklist' : 'Collapse Checklist'}</span>
-                            </button>
-                        </div>
-                    </div>
-
-                    {!isChecklistCollapsed && (
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
-                            {activeChecklist.map((item) => (
-                                <div
-                                    key={item.id}
-                                    onClick={() => {
-                                        setSectorChecklists(prev => ({
-                                            ...prev,
-                                            [selectedSector]: prev[selectedSector].map(chk =>
-                                                chk.id === item.id ? { ...chk, checked: !chk.checked } : chk
-                                            )
-                                        }));
-                                    }}
-                                    className={`flex items-start gap-3 p-3.5 rounded-2xl border transition-all cursor-pointer select-none hover:scale-[1.01] ${
-                                        item.checked
-                                            ? 'bg-emerald-500/5 border-emerald-500/30 text-slate-200 shadow-sm shadow-emerald-500/5'
-                                            : 'bg-slate-950/60 border-slate-800/90 text-slate-400 hover:border-slate-700'
-                                    }`}
-                                >
-                                    <div className={`mt-0.5 w-4 h-4 rounded border flex items-center justify-center transition-colors shrink-0 ${
-                                        item.checked
-                                            ? 'bg-emerald-500 border-emerald-600 text-slate-950'
-                                            : 'border-slate-700 bg-slate-900 group-hover:border-slate-500'
-                                    }`}>
-                                        {item.checked && (
-                                            <svg className="w-3 h-3 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                                            </svg>
-                                        )}
-                                    </div>
-                                    <div className="flex-1 flex flex-col justify-between gap-2">
-                                        <span className="text-xs leading-snug font-medium">{item.text}</span>
-                                        <div className="flex items-center justify-between">
-                                            <span className={`text-[9px] font-mono font-bold tracking-wider uppercase px-2 py-0.5 rounded border whitespace-nowrap ${
-                                                item.checked
-                                                    ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'
-                                                    : 'bg-amber-500/10 border-amber-500/20 text-amber-400'
-                                            }`}>
-                                                {item.checked ? (activeProfile.standard.includes('ISO') ? '✓ ISO MET' : '✓ SANS MET') : '⚠ CRITICAL REQ'}
-                                            </span>
-                                            <span className="text-[9px] font-mono text-slate-500">
-                                                {item.id.toUpperCase()}
-                                            </span>
-                                        </div>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    )}
-                </div>
+                {/* 2. VISUAL-FIRST UNDERGROUND TERMINAL (Tap & Snap Cards, CCP #4 Thermal Dial, WRAC Traffic-Light & Multilingual Voice-to-CAPA) */}
+                <UndergroundVisualTerminal
+                    selectedSector={selectedSector}
+                    siteId={activeSite?.id || 'underground-shaft'}
+                    activeProfile={activeProfile}
+                    activeChecklist={activeChecklist}
+                    isEffectivelyOnline={isEffectivelyOnline}
+                    isChecklistCollapsed={isChecklistCollapsed}
+                    dtraClearance={dtraClearance}
+                    onOpenPreShiftGate={() => setShowPreShiftGate(true)}
+                    onToggleCollapse={() => setIsChecklistCollapsed(!isChecklistCollapsed)}
+                    onToggleCheckItem={(checkId, nextChecked) => {
+                        setSectorChecklists(prev => ({
+                            ...prev,
+                            [selectedSector]: prev[selectedSector].map(chk =>
+                                chk.id === checkId ? { ...chk, checked: nextChecked } : chk
+                            )
+                        }));
+                    }}
+                    onPassAll={() => {
+                        setSectorChecklists(prev => ({
+                            ...prev,
+                            [selectedSector]: prev[selectedSector].map(item => ({ ...item, checked: true }))
+                        }));
+                    }}
+                    onResetAll={() => {
+                        setSectorChecklists(prev => ({
+                            ...prev,
+                            [selectedSector]: prev[selectedSector].map(item => ({ ...item, checked: false }))
+                        }));
+                    }}
+                    onExportChecklistPDF={handleExportSectorChecklistPDF}
+                    onCommitRecordToLedger={handleCommitRecordToLedger}
+                    onNavigateModule={(hash) => {
+                        setPage('operational-compliance');
+                        if (typeof window !== 'undefined') window.location.hash = hash;
+                    }}
+                />
 
                 {/* 3. CROSS-BORDER & REGIONAL COMPLIANCE MODULES (Zambia MSR / ZEMA SI 112) ACCORDION DRAWER */}
                 <div 

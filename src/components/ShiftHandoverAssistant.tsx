@@ -4,6 +4,7 @@ import {
   Thermometer, Clock, ShieldCheck, FileJson, Copy, Download, RefreshCw, 
   Volume2, VolumeX, AlertOctagon, CornerDownLeft, Database, Check
 } from 'lucide-react';
+import { SubterraneanThermalDial } from './VisualThermalAndTrafficWidgets';
 
 export interface ColdRoomTemp {
   unit: string;
@@ -538,6 +539,27 @@ export const ShiftHandoverAssistant: React.FC<ShiftHandoverAssistantProps> = ({
                   </div>
                 ))}
               </div>
+            </div>
+
+            {/* Section 1B: Interactive CCP #4 Subterranean Thermal Gauge */}
+            <div className="mb-5">
+              <SubterraneanThermalDial
+                compact
+                onTempLogged={(tempC, isBreach) => {
+                  if (onSyncToLedger) {
+                    onSyncToLedger({
+                      date: new Date().toISOString().slice(0, 10),
+                      operator: "Canteen Supervisor",
+                      terminalId: "TERM-CCP-04",
+                      riskCategory: "SANS 10330 CCP #4 Thermal",
+                      violationVector: isBreach ? "SANS 10330 CCP #4 Breach (< 60°C)" : "SANS 10330 CCP #4 Compliant",
+                      severityLevel: isBreach ? "High" : "Low",
+                      auditStatus: isBreach ? "Critical Warning" : "Passed",
+                      detailedNotes: `CCP #4 Thermal Hold Gauge logged at ${tempC.toFixed(1)}°C (Statutory threshold >= 60.0°C).`
+                    });
+                  }
+                }}
+              />
             </div>
 
             {/* Section 2: Cooling Intervals */}

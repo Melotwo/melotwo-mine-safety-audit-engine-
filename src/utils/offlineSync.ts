@@ -3,7 +3,8 @@ import { useState, useEffect, useCallback } from 'react';
 /**
  * MeloTwo SHEQ Offline Synchronization Engine
  * Pure TypeScript & Native IndexedDB solution for offline safety audits,
- * inspections, and compliance form submissions.
+ * inspections, photographic/voice defect evidence, CCP #4 readings,
+ * and Pre-Shift Visual DTRA Gate clearance.
  */
 
 export interface PendingSyncItem {
@@ -16,9 +17,38 @@ export interface PendingSyncItem {
   errorDetails?: string;
 }
 
+export interface VisualCheckEvidenceRecord {
+  id: string; // e.g., `${sector}:${checkId}` or `'dtra_gate_clearance'` or `'ccp4_latest'`
+  category: 'check_result' | 'dtra_gate' | 'ccp4_thermal' | 'defect_evidence';
+  sectorId?: string;
+  checkId?: string;
+  status?: 'PASS' | 'FAIL' | 'PENDING';
+  photoBase64?: string;
+  audioBase64?: string;
+  audioMimeType?: string;
+  voiceLanguage?: string;
+  rawTranscript?: string;
+  formalEnglishCapa?: string;
+  statutoryReference?: string;
+  temperatureC?: number;
+  dtraGateData?: {
+    clearedAt: string;
+    shiftId: string;
+    shaftName: string;
+    ppeReady: boolean;
+    gasReady: boolean;
+    equipmentReady: boolean;
+    qrDataUrl: string;
+    sealHash: string;
+  };
+  updatedAt: number;
+  syncedToServer: boolean;
+}
+
 const DB_NAME = 'MeloTwo_Offline_DB';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_NAME = 'pending_logs';
+const EVIDENCE_STORE_NAME = 'visual_evidence_cache';
 
 let dbInstance: IDBDatabase | null = null;
 const listeners = new Set<() => void>();
@@ -28,7 +58,7 @@ function notifySubscribers() {
 }
 
 /**
- * Initialize IndexedDB Object Store
+ * Initialize IndexedDB Object Stores (pending_logs + visual_evidence_cache)
  */
 export function initDB(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -52,11 +82,16 @@ export function initDB(): Promise<IDBDatabase> {
         store.createIndex('status', 'status', { unique: false });
         store.createIndex('endpoint', 'endpoint', { unique: false });
       }
+      if (!db.objectStoreNames.contains(EVIDENCE_STORE_NAME)) {
+        const evStore = db.createObjectStore(EVIDENCE_STORE_NAME, { keyPath: 'id' });
+        evStore.createIndex('category', 'category', { unique: false });
+        evStore.createIndex('updatedAt', 'updatedAt', { unique: false });
+      }
     };
 
     request.onsuccess = (event) => {
       dbInstance = (event.target as IDBOpenDBRequest).result;
-      
+
       dbInstance.onversionchange = () => {
         dbInstance?.close();
         dbInstance = null;
@@ -70,6 +105,75 @@ export function initDB(): Promise<IDBDatabase> {
       reject(error || new Error('Failed to open IndexedDB'));
     };
   });
+}
+
+/**
+ * Cache visual inspection evidence, photos, voice recordings, CCP #4 temperatures, or Pre-Shift DTRA clearance in IndexedDB.
+ */
+export async function saveVisualEvidenceOffline(record: VisualCheckEvidenceRecord): Promise<void> {
+  try {
+    const db = await initDB();
+    return new Promise((resolve, reject) => {
+      const transaction = db.transaction(EVIDENCE_STORE_NAME, 'readwrite');
+      const store = transaction.objectStore(EVIDENCE_STORE_NAME);
+      const request = store.put({
+        ...record,
+        updatedAt: Date.now()
+      });
+
+      request.onsuccess = () => {
+        notifySubscribers();
+        resolve();
+      };
+
+      request.onerror = () => {
+        reject(request.error || new Error('Failed to save visual evidence to IndexedDB'));
+      };
+    });
+  } catch (err) {
+    console.error('[OfflineSync] Error saving visual evidence:', err);
+  }
+}
+
+/**
+ * Retrieve a specific cached visual evidence record by ID from IndexedDB.
+ */
+export async function getVisualEvidenceById(id: string): Promise<VisualCheckEvidenceRecord | null> {
+  try {
+    const db = await initDB();
+    return new Promise((resolve) => {
+      const transaction = db.transaction(EVIDENCE_STORE_NAME, 'readonly');
+      const store = transaction.objectStore(EVIDENCE_STORE_NAME);
+      const request = store.get(id);
+
+      request.onsuccess = () => resolve(request.result || null);
+      request.onerror = () => resolve(null);
+    });
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Retrieve all cached visual evidence records (optionally filtered by category).
+ */
+export async function getAllVisualEvidence(category?: VisualCheckEvidenceRecord['category']): Promise<VisualCheckEvidenceRecord[]> {
+  try {
+    const db = await initDB();
+    return new Promise((resolve) => {
+      const transaction = db.transaction(EVIDENCE_STORE_NAME, 'readonly');
+      const store = transaction.objectStore(EVIDENCE_STORE_NAME);
+      const request = store.getAll();
+
+      request.onsuccess = () => {
+        const all: VisualCheckEvidenceRecord[] = request.result || [];
+        resolve(category ? all.filter(r => r.category === category) : all);
+      };
+      request.onerror = () => resolve([]);
+    });
+  } catch {
+    return [];
+  }
 }
 
 /**
@@ -95,12 +199,11 @@ export async function saveLogOffline(data: any, endpoint: string = '/api/audit/s
       request.onsuccess = (event) => {
         const generatedId = (event.target as IDBRequest).result as number;
         notifySubscribers();
-        
-        // If back online unexpectedly, trigger immediate background flush
+
         if (navigator.onLine) {
           syncPendingLogs(endpoint).catch(() => {});
         }
-        
+
         resolve(generatedId);
       };
 
@@ -229,7 +332,7 @@ export async function syncPendingLogs(defaultEndpoint: string = '/api/audit/sync
       if (!item.id) continue;
 
       const targetEndpoint = item.endpoint || defaultEndpoint;
-      
+
       try {
         item.status = 'syncing';
         await updatePendingLog(item);
@@ -245,6 +348,23 @@ export async function syncPendingLogs(defaultEndpoint: string = '/api/audit/sync
         });
 
         if (response.ok) {
+          const responseData = await response.json().catch(() => null);
+          // If this was a queued multilingual voice-to-CAPA record, update the local visual_evidence_cache with the formal English translation
+          if (targetEndpoint === '/api/voice-to-capa' && responseData?.formalCapaDescription && item.payload?.evidenceRecordId) {
+            const existing = await getVisualEvidenceById(item.payload.evidenceRecordId);
+            if (existing) {
+              await saveVisualEvidenceOffline({
+                ...existing,
+                rawTranscript: responseData.originalTranscript || existing.rawTranscript,
+                formalEnglishCapa: responseData.formalCapaDescription,
+                statutoryReference: responseData.statutoryReference,
+                syncedToServer: true
+              });
+            }
+            if (typeof window !== 'undefined') {
+              window.dispatchEvent(new CustomEvent('melotwo_voice_capa_synced', { detail: { payload: item.payload, result: responseData } }));
+            }
+          }
           await deletePendingLog(item.id);
           syncedCount++;
         } else {
@@ -285,7 +405,6 @@ if (typeof window !== 'undefined') {
     notifySubscribers();
   });
 
-  // Pre-initialize IndexedDB
   initDB().catch(() => {});
 }
 
@@ -343,6 +462,9 @@ export function useOnlineStatus() {
     isSyncing,
     syncNow: triggerManualSync,
     saveOffline: saveLogOffline,
+    saveVisualEvidence: saveVisualEvidenceOffline,
+    getVisualEvidenceById,
+    getAllVisualEvidence,
     getPendingLogs
   };
 }

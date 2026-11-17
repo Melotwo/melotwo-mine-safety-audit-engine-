@@ -4,16 +4,25 @@ import path from 'path';
 import crypto from 'crypto';
 import dotenv from 'dotenv';
 import { createServer as createViteServer } from 'vite';
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI, Type } from '@google/genai';
 
 dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 
-// Initialize Gemini SDK with safety checks
+// Initialize Gemini SDK with telemetry header and API key check
 const apiKey = process.env.GEMINI_API_KEY || '';
-const ai = apiKey ? new GoogleGenAI({ apiKey }) : null;
+const ai = apiKey
+  ? new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build'
+        }
+      }
+    })
+  : null;
 
 // Trust reverse proxies (Cloudflare, Google Cloud Load Balancer, AWS ALB, Nginx)
 app.set('trust proxy', true);
@@ -853,6 +862,114 @@ app.post('/api/audit/sync', (req, res) => {
     });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err.message || 'Failed to process offline sync payload' });
+  }
+});
+
+// Multilingual Voice-to-CAPA Endpoint (Sepedi, isiZulu, Setswana, Afrikaans, English -> Formal MHSA / SANS CAPA)
+app.post('/api/voice-to-capa', async (req, res) => {
+  try {
+    const {
+      audioBase64,
+      mimeType,
+      rawTranscript,
+      language = 'English',
+      checkId,
+      assetTitle,
+      sansStandard,
+      siteId = 'UNDERGROUND-SHAFT'
+    } = req.body || {};
+
+    if (!audioBase64 && !rawTranscript) {
+      res.status(400).json({ error: 'Either recorded audio or spoken transcript text is required.' });
+      return;
+    }
+
+    if (!ai) {
+      res.status(503).json({
+        error: 'GEMINI_API_KEY is not configured on the server. Check Settings > Secrets to enable live multilingual Voice-to-CAPA translation.'
+      });
+      return;
+    }
+
+    let spokenText = typeof rawTranscript === 'string' ? rawTranscript.trim() : '';
+
+    // Step 1: Transcribe recorded subterranean audio if provided
+    if (audioBase64) {
+      const cleanBase64 = audioBase64.includes(',') ? audioBase64.split(',')[1] : audioBase64;
+      const audioPart = {
+        inlineData: {
+          mimeType: mimeType || 'audio/webm',
+          data: cleanBase64
+        }
+      };
+      const transcribeResp = await ai.models.generateContent({
+        model: 'gemini-3.5-transcribe',
+        contents: {
+          parts: [
+            audioPart,
+            {
+              text: `Transcribe this underground mine safety inspection voice note accurately in its spoken language (${language}). Preserve mining terms, equipment faults, and safety hazards.`
+            }
+          ]
+        }
+      });
+      if (transcribeResp.text && transcribeResp.text.trim()) {
+        spokenText = transcribeResp.text.trim();
+      }
+    }
+
+    if (!spokenText) {
+      res.status(422).json({ error: 'Could not detect clear speech in recording. Please hold button and speak closer to microphone.' });
+      return;
+    }
+
+    // Step 2: Translate & convert into formal South African MHSA / SANS Statutory CAPA JSON
+    const systemInstruction = `You are a Chief South African Mine Health and Safety Act (MHSA Act 29 of 1996) Compliance Officer and GCC Safety Engineer.
+Convert an underground artisan's spoken hazard description (which may be in Sepedi, isiZulu, Setswana, Afrikaans, or English, including informal mining slang like "skotchcar", "flameproof box", "stope", "barring down", "earth leakage", "cap lamp") into a formal, legally defensible English MHSA / SANS Statutory Corrective Action Plan (CAPA) entry.`;
+
+    const prompt = `Artisan Language: ${language}
+Site / Shaft Context: ${siteId}
+Failed Check ID: ${checkId || 'GENERAL'}
+Asset / Equipment: ${assetTitle || 'Underground Safety Asset'}
+Applicable Standard: ${sansStandard || 'MHSA / SANS'}
+Spoken Hazard Description: "${spokenText}"
+
+Translate and structure this into a formal English MHSA / SANS CAPA entry.`;
+
+    const capaResp = await ai.models.generateContent({
+      model: 'gemini-4-hydrogen',
+      contents: prompt,
+      config: {
+        systemInstruction,
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            originalLanguage: { type: Type.STRING, description: 'Detected or selected spoken language.' },
+            originalTranscript: { type: Type.STRING, description: 'Exact transcript of the artisan voice note.' },
+            englishTranslation: { type: Type.STRING, description: 'Literal clear English translation of the voice note.' },
+            formalCapaTitle: { type: Type.STRING, description: 'Concise formal CAPA headline (max 10 words).' },
+            statutoryReference: { type: Type.STRING, description: 'Exact MHSA / SANS clause reference (e.g. SANS 10108 Cl. 4.2 / MHSA Sec 2.13.1).' },
+            formalCapaDescription: { type: Type.STRING, description: 'Formal defensible English audit finding and statutory corrective action statement.' },
+            immediateContainment: { type: Type.STRING, description: 'Immediate stop-work, isolation, or LOTO containment instruction for the shift boss.' },
+            riskSeverity: { type: Type.STRING, description: 'CRITICAL, HIGH, or MEDIUM' },
+            requiresGccLockout: { type: Type.BOOLEAN, description: 'True if equipment must be locked out until GCC Engineer clearance.' }
+          }
+        }
+      }
+    });
+
+    const parsedCapa = JSON.parse((capaResp.text ?? '{}').trim());
+    res.json({
+      success: true,
+      capaTicketId: `CAPA-V-${Date.now().toString().slice(-6)}`,
+      ...parsedCapa,
+      originalTranscript: parsedCapa.originalTranscript || spokenText,
+      originalLanguage: parsedCapa.originalLanguage || language
+    });
+  } catch (err: any) {
+    console.error('[Voice-to-CAPA API Error]:', err);
+    res.status(500).json({ error: err.message || 'Failed to transcribe and translate voice note into CAPA entry.' });
   }
 });
 
