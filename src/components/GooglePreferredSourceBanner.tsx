@@ -14,7 +14,7 @@ export const GooglePreferredSourceBanner: React.FC<GooglePreferredSourceBannerPr
   const [showExplainer, setShowExplainer] = useState(false);
   const [copied, setCopied] = useState(false);
   const nativeBtnRef = useRef<HTMLDivElement>(null);
-  const PREFERRED_SOURCE_URL = 'https://www.google.com/preferences/source?q=melotwo.com';
+  const PREFERRED_SOURCE_URL = 'https://www.google.com/preferences/source?q=melotwo.co.za';
 
   useEffect(() => {
     // Ensure the native google-add-preferred-source-btn attribute is present for Option A
@@ -152,7 +152,7 @@ export const GooglePreferredSourceBanner: React.FC<GooglePreferredSourceBannerPr
                   <span>Trusted Badge</span>
                 </div>
                 <p className="text-[11px] text-slate-400 leading-normal">
-                  Articles and statutory updates from melotwo.com receive a "Preferred Source" trust badge on your Google account.
+                  Articles and statutory updates from melotwo.co.za receive a "Preferred Source" trust badge on your Google account.
                 </p>
               </div>
               <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800/70 space-y-1">
@@ -259,7 +259,7 @@ export const GooglePreferredSourceBanner: React.FC<GooglePreferredSourceBannerPr
                 <span>Trusted Badge in Top Stories</span>
               </div>
               <p className="text-[11px] text-slate-400 leading-normal">
-                Articles and statutory updates from melotwo.com receive a "Preferred Source" trust badge on your Google account.
+                Articles and statutory updates from melotwo.co.za receive a "Preferred Source" trust badge on your Google account.
               </p>
             </div>
             <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800/60 space-y-1">
@@ -316,7 +316,7 @@ export const GooglePreferredSourceBanner: React.FC<GooglePreferredSourceBannerPr
           </h2>
 
           <p className="text-xs md:text-sm text-slate-300 leading-relaxed">
-            Google now allows engineers, mine overseers, and SHEQ officers to choose preferred trusted domains. When you add <strong className="text-white">melotwo.com</strong>, Google Search and AI Overviews prioritize our verified MHSA, DMRE Section 54/55 stoppage protocols, and SANS 10330 food safety audit models whenever you search.
+            Google now allows engineers, mine overseers, and SHEQ officers to choose preferred trusted domains. When you add <strong className="text-white">melotwo.co.za</strong>, Google Search and AI Overviews prioritize our verified MHSA, DMRE Section 54/55 stoppage protocols, and SANS 10330 food safety audit models whenever you search.
           </p>
 
           <div className="flex flex-wrap items-center gap-4 pt-1 text-xs text-slate-400">

@@ -1,6 +1,6 @@
 /**
  * Operational, Safety & SETA/QCTO Skills Compliance Engine Types
- * MeloTwo Industrial Mining & Contractor Platform (melotwo.com)
+ * MeloTwo Industrial Mining & Contractor Platform (melotwo.co.za)
  *
  * Core Functional Pillars:
  * 1. Automated Safety File & Statutory Verification (MHSA, OHS Act, Permits, Tier-1 Host Site Binders)

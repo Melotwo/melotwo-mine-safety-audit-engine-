@@ -483,7 +483,7 @@ export const useQctoTraining = () => {
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(6.5);
       doc.text(
-        'MeloTwo Mine Safety Audit Engine • melotwo.com • Tender Safety Binder Proof of Worker Competency File',
+        'MeloTwo Mine Safety Audit Engine • melotwo.co.za • Tender Safety Binder Proof of Worker Competency File',
         105,
         289,
         { align: 'center' }
@@ -512,7 +512,7 @@ export const useQctoTraining = () => {
       const payload = {
         metadata: {
           engine: 'MeloTwo Mine Safety Audit Engine',
-          domain: 'melotwo.com',
+          domain: 'melotwo.co.za',
           documentType: 'WORKPLACE_SAFETY_TRAINING_LOG_AND_COMPETENCY_REPORT',
           tenderSectionAttachment: 'Section 07: Proof of Employee Induction, Training & Competency',
           statutoryFramework: 'MHSA Section 10 / OHSA Construction Reg 9',

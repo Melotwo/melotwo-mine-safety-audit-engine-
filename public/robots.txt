@@ -38,7 +38,7 @@ User-agent: cohere-ai
 Allow: /
 
 # Sitemaps
-Sitemap: https://melotwo.com/sitemap.xml
+Sitemap: https://melotwo.co.za/sitemap.xml
 
 # Preferred host
-Host: https://melotwo.com
+Host: https://melotwo.co.za

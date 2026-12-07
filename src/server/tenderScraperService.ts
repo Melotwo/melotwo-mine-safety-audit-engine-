@@ -157,7 +157,7 @@ Would you be open to a 2-minute preview for your bid submission?
 
 Kind regards,
 MeloTwo Safety Tender Desk
-+27 11 802 9900 | compliance@melotwo.com`,
++27 11 802 9900 | compliance@melotwo.co.za`,
     notes: 'Attended SANRAL PMB briefing. Needs returnable safety file within 14 days.',
     createdAt: '2026-08-23T14:15:00.000Z'
   },
@@ -247,7 +247,7 @@ Can we generate your site handover file this week to ensure zero delay on commen
 
 Kind regards,
 MeloTwo Fast-Track Handover Desk
-+27 11 802 9900 | handover@melotwo.com`,
++27 11 802 9900 | handover@melotwo.co.za`,
     notes: 'Awarded on 24 Aug. Urgent 14-day site handover clock ticking.',
     createdAt: '2026-08-25T11:00:00.000Z'
   },
@@ -399,8 +399,8 @@ Would you like us to generate your site-ready file today?
 
 Kind regards,
 MeloTwo Safety Fast-Track Desk
-Direct: +27 11 802 9900 | handover@melotwo.com
-Web: https://melotwo.com`
+Direct: +27 11 802 9900 | handover@melotwo.co.za
+Web: https://melotwo.co.za`
     };
   } else {
     const closing = lead.closingDate ? ` (Closing ${lead.closingDate})` : '';
@@ -418,8 +418,8 @@ Let us know if you would like an instant pre-submission check on your bid docume
 
 Best regards,
 MeloTwo Safety Tender Desk
-+27 11 802 9900 | compliance@melotwo.com
-Web: https://melotwo.com`
++27 11 802 9900 | compliance@melotwo.co.za
+Web: https://melotwo.co.za`
     };
   }
 }

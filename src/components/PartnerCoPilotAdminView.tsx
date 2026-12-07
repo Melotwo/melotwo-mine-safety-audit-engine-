@@ -181,7 +181,7 @@ export const PartnerCoPilotAdminView: React.FC<PartnerCoPilotAdminViewProps> = (
   };
 
   // Dynamic Origin Link Generation
-  const baseUrl = typeof window !== 'undefined' ? window.location.origin : 'https://melotwo.com';
+  const baseUrl = typeof window !== 'undefined' ? window.location.origin : 'https://melotwo.co.za';
   
   const getDestinationHash = () => {
     switch (linkDestination) {

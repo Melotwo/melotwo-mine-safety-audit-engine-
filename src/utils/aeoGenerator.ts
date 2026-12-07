@@ -39,7 +39,7 @@ export function generateSiteJsonLd(data: SiteComplianceData): Record<string, any
           "@type": "Organization",
           "name": "MeloTwo Mine Safety Engine",
           "url": "https://melotwo.co.za",
-          "logo": "https://melotwo.co.za/assets/melotwo-logo.png"
+          "logo": "https://melotwo.co.za/icon-512.png"
         },
         "areaServed": {
           "@type": "AdministrativeArea",

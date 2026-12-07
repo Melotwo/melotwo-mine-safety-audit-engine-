@@ -221,19 +221,19 @@ export const BlogPage: React.FC<BlogPageProps> = ({
         'author': {
           '@type': 'Organization',
           'name': activePost.author.name,
-          'url': 'https://melotwo.com'
+          'url': 'https://melotwo.co.za'
         },
         'publisher': {
           '@type': 'Organization',
           'name': 'MeloTwo',
-          'url': 'https://melotwo.com',
-          'logo': 'https://melotwo.com/logo.png'
+          'url': 'https://melotwo.co.za',
+          'logo': 'https://melotwo.co.za/icon-512.png'
         },
         'datePublished': activePost.publishedAt,
         'dateModified': activePost.publishedAt,
         'mainEntityOfPage': {
           '@type': 'WebPage',
-          '@id': `https://melotwo.com/blog/${activePost.slug}`
+          '@id': `https://melotwo.co.za/blog/${activePost.slug}`
         },
         'keywords': activePost.tags.join(', ')
       };

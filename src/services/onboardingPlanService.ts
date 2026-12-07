@@ -203,7 +203,7 @@ export function downloadOnboardingPilotPlanPdf(options: OnboardingPlanOptions = 
     doc.text(`Designated SHEQ Director, ${company}`, 120, currentY + 14);
 
     // Footer
-    doc.text('MeloTwo Enterprise Pilot Onboarding Protocol &bull; South Africa & SADC Cross-Border Operations &bull; melotwo.com', 14, 287);
+    doc.text('MeloTwo Enterprise Pilot Onboarding Protocol &bull; South Africa & SADC Cross-Border Operations &bull; melotwo.co.za', 14, 287);
     doc.text('Page 1 of 1', 196, 287, { align: 'right' });
 
     const fileName = `MeloTwo_30Day_Onboarding_Pilot_Plan_${company.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`;

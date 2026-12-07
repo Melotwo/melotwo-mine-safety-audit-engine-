@@ -52,9 +52,29 @@ app.use((req, res, next) => {
   next();
 });
 
-// CORS & OPTIONS Handling for pre-flight requests and API robustness
+// CORS & OPTIONS Handling for pre-flight requests and GitHub Pages custom domain robustness
+const DEFAULT_ALLOWED_ORIGINS = [
+  'https://melotwo.co.za',
+  'https://www.melotwo.co.za',
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173'
+];
+const ENV_ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
+const ALLOWED_ORIGINS = new Set([...DEFAULT_ALLOWED_ORIGINS, ...ENV_ALLOWED_ORIGINS]);
+
 app.use((req, res, next) => {
-  res.header('Access-Control-Allow-Origin', '*');
+  const requestOrigin = req.headers.origin;
+  if (requestOrigin && ALLOWED_ORIGINS.has(requestOrigin)) {
+    res.header('Access-Control-Allow-Origin', requestOrigin);
+    res.header('Vary', 'Origin');
+  } else {
+    res.header('Access-Control-Allow-Origin', '*');
+  }
   res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
   res.header('Access-Control-Allow-Headers', 'Content-Type, Authorization, Content-Length, X-Requested-With');
   
@@ -976,16 +996,17 @@ Translate and structure this into a formal English MHSA / SANS CAPA entry.`;
 // IndexNow API Endpoint - trigger instant submission to Bing and IndexNow engines
 app.all(['/api/seo/indexnow', '/api/indexnow'], async (req, res) => {
   try {
-    const host = 'melotwo.com';
+    const host = (process.env.INDEXNOW_HOST || 'melotwo.co.za').trim();
+    const siteOrigin = `https://${host}`;
     const key = 'd38e21a4f3b7405e81c7e999c0a1b2c3';
-    const keyLocation = 'https://melotwo.com/d38e21a4f3b7405e81c7e999c0a1b2c3.txt';
+    const keyLocation = `${siteOrigin}/d38e21a4f3b7405e81c7e999c0a1b2c3.txt`;
     const urlList = req.body?.urlList || [
-      'https://melotwo.com/',
-      'https://melotwo.com/solutions',
-      'https://melotwo.com/inspector',
-      'https://melotwo.com/academy',
-      'https://melotwo.com/handover',
-      'https://melotwo.com/outreach'
+      `${siteOrigin}/`,
+      `${siteOrigin}/solutions`,
+      `${siteOrigin}/inspector`,
+      `${siteOrigin}/academy`,
+      `${siteOrigin}/handover`,
+      `${siteOrigin}/outreach`
     ];
 
     const payload = {
@@ -2181,7 +2202,7 @@ app.post(['/api/tenders/leads/outreach-batch', '/api/tenders/leads/outreach-batc
         channel,
         subject: pitch.subject,
         messageBody: pitch.body,
-        actionUrl: `https://melotwo.com/tender-file?ref=AUTO-${lead.sourceTenderId}`
+        actionUrl: `${(process.env.SITE_URL || 'https://melotwo.co.za').replace(/\/+$/, '')}/tender-file?ref=AUTO-${lead.sourceTenderId}`
       };
     });
 

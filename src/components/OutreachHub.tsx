@@ -51,7 +51,7 @@ export const OutreachHub: React.FC<OutreachHubProps> = ({
   const [payoutSaved, setPayoutSaved] = useState<boolean>(false);
 
   // Dynamic Origin Link Generation
-  const baseUrl = typeof window !== 'undefined' ? window.location.origin : 'https://melotwo.com';
+  const baseUrl = typeof window !== 'undefined' ? window.location.origin : 'https://melotwo.co.za';
   const referralLink = `${baseUrl}/?ref=${encodeURIComponent(promoCode.trim().toUpperCase())}`;
 
   const handleApplyPromoCode = () => {

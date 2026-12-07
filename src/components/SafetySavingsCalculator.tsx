@@ -371,7 +371,7 @@ export const SafetySavingsCalculator: React.FC<SafetySavingsCalculatorProps> = (
       doc.setFontSize(8);
       doc.setTextColor(148, 163, 184);
       doc.text('MeloTwo Safety Engine | South African OHS Act, MHSA & SANS 10142-1 Compliance Platform', 14, 280);
-      doc.text('Website: https://melotwo.com | Support: safety@melotwo.com', 14, 285);
+      doc.text('Website: https://melotwo.co.za | Support: safety@melotwo.co.za', 14, 285);
 
       doc.save(`MeloTwo_Safety_Savings_Report_${industry}_${new Date().toISOString().slice(0, 10)}.pdf`);
     } catch (err) {

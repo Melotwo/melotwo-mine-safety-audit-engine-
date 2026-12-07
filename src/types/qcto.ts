@@ -1,6 +1,6 @@
 /**
  * QCTO & MQA Curriculum Alignment and Workplace Training Types
- * For MeloTwo Mine Safety Audit Engine (melotwo.com)
+ * For MeloTwo Mine Safety Audit Engine (melotwo.co.za)
  */
 
 export interface QctoCurriculumItem {

@@ -4,7 +4,10 @@ import App from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ToastContainer } from './components/Toast';
 import { CurrencyProvider } from './context/CurrencyContext';
+import { installApiBaseFetchInterceptor } from './utils/apiUrl';
 import './index.css';
+
+installApiBaseFetchInterceptor();
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {

@@ -6016,7 +6016,7 @@ const LandingPage: React.FC<LandingPageProps> = ({
             });
 
             const activeCompany = sandboxReport.companyName || 'Witwatersrand Deep Reef Gold Ltd';
-            const activeEmail = sandboxReport.email || 'sheq@melotwo.com';
+            const activeEmail = sandboxReport.email || 'sheq@melotwo.co.za';
             const isPassed = sandboxReport.score >= 80;
             const statusLabel = isPassed ? 'PASSED' : 'FAILED';
 
@@ -6361,7 +6361,7 @@ const LandingPage: React.FC<LandingPageProps> = ({
                                         setSandboxReport({
                                             ...preset,
                                             companyName: 'Witwatersrand Deep Reef Gold Ltd',
-                                            email: 'sheq@melotwo.com',
+                                            email: 'sheq@melotwo.co.za',
                                             checklist: preset.checklist.map(item => ({ ...item, checked: false }))
                                         });
                                         setSandboxSuccessMsg(false);
@@ -6469,7 +6469,7 @@ const LandingPage: React.FC<LandingPageProps> = ({
                                                             setSandboxReport({
                                                                 ...preset,
                                                                 companyName: 'Witwatersrand Deep Reef Gold Ltd',
-                                                                email: 'sheq@melotwo.com',
+                                                                email: 'sheq@melotwo.co.za',
                                                                 checklist: preset.checklist.map(item => ({ ...item, checked: false }))
                                                             });
                                                             trackGA4Event('sandbox_sample_toggled', { standard: std });
@@ -14611,7 +14611,8 @@ const App: React.FC = () => {
                 rawHash === '#tender-wizard' || 
                 rawHash === '#tender' || 
                 rawHash === '#tender-file-generator' ||
-                rawHash.startsWith('#tender');
+                rawHash.startsWith('#tender') ||
+                (typeof window !== 'undefined' && window.location.pathname.toLowerCase().startsWith('/tender-file'));
 
             // 2. Check Calculate Cost modal hash
             const isCostHash = 

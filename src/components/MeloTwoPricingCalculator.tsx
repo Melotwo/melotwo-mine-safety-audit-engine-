@@ -116,7 +116,7 @@ export const COMMERCIAL_TIERS: Record<PricingTierId, CommercialTierConfig> = {
       'MHSA Section 21 Supplier & OEM Compliance Vault (Sandvik, Epiroc, Komatsu, Joy Global)',
       'Automated Statutory Operational Lockout for RPN > 200 or Severity >= 8 under MHSA Sec 2.13.1 / 2.13.3.1',
       'Mandatory GCC Mechanical/Electrical Engineer digital clearance certification',
-      '90-Second DMRE Section 54 inspectorial audit sign-off with public QR validation (melotwo.com/verify/sec21/)',
+      '90-Second DMRE Section 54 inspectorial audit sign-off with public QR validation (melotwo.co.za/verify/sec21/)',
       'Tailings Liability Transfer & GISTM closure governance suite',
       'Multi-hazard reconciliation and automated chief executive defensibility indexing'
     ],

@@ -69,7 +69,7 @@ Would you be open to a brief 7-minute overview this Thursday to see how Mogalakw
 
 Best regards,
 MeloTwo Safety Intelligence Team
-https://melotwo.com`
+https://melotwo.co.za`
   },
   {
     id: 'LEAD-002',
@@ -96,7 +96,7 @@ MeloTwo automates your entire tender file generation:
 
 We helped contractors eliminate tender compliance disqualifications completely. 
 
-Let's do a quick 5-minute screen share to demonstrate your next tender pack generation: https://melotwo.com/#tender-file
+Let's do a quick 5-minute screen share to demonstrate your next tender pack generation: https://melotwo.co.za/#tender-file
 
 Groete,
 MeloTwo Enterprise Division`
@@ -130,7 +130,7 @@ I'd love to show you how Witwatersrand Deep Reef can automate this before your n
 
 Kind regards,
 MeloTwo Compliance Intelligence
-https://melotwo.com`
+https://melotwo.co.za`
   },
   {
     id: 'LEAD-004',
@@ -157,7 +157,7 @@ With MeloTwo's Mobile Safety Engine:
 • Equipment registers sync instantly to your central 20-section master safety binder.
 • Your tender safety file is continuously live, audit-defensible, and ready for instant client inspection.
 
-Check out our automated tender file builder here: https://melotwo.com/#tender-file
+Check out our automated tender file builder here: https://melotwo.co.za/#tender-file
 
 Best regards,
 MeloTwo Industrial Solutions`
@@ -186,7 +186,7 @@ Would you like to test a sample automated safety file audit for your upcoming sh
 
 Warm regards,
 MeloTwo Partner Solutions
-https://melotwo.com`
+https://melotwo.co.za`
   }
 ];
 

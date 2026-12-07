@@ -47,4 +47,4 @@ You don't need to spend nights printing, stamping, and manually indexing lever-a
 
 Stop losing shifts to administrative gate rejections. Generate a tender-ready compliance package now-now and get your teams working on site without delay.
 
-👉 **[Build Your Compliant Tender File on MeloTwo](https://melotwo.com/#tender-file)**
+👉 **[Build Your Compliant Tender File on MeloTwo](https://melotwo.co.za/#tender-file)**

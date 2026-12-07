@@ -1,6 +1,6 @@
 /**
  * Cross-Border & Mine Life-Cycle Compliance Sandbox Types
- * MeloTwo Industrial Mining & Contractor Platform (melotwo.com)
+ * MeloTwo Industrial Mining & Contractor Platform (melotwo.co.za)
  *
  * Core Functional Capabilities:
  * 1. Mine Closure, Rehabilitation & Environmental Transition Suite
