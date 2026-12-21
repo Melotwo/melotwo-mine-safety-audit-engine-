@@ -227,12 +227,104 @@ export interface WearSimulationState {
   lastSimulationRun: string;
 }
 
+// ============================================================================
+// AUDIT READINESS, REGIME, EVIDENCE & CLOSE-OUT TYPES
+// ============================================================================
+
+export type SafetyFileRegime = 'construction_ohsa' | 'mining_mhsa';
+
+export type SectionApplicability = 'APPLICABLE' | 'NA' | 'PENDING';
+
+export type EvidenceStatus = 'VALID' | 'EXPIRING_SOON' | 'EXPIRED' | 'MISSING';
+
+export interface SectionEvidenceRecord {
+  id: string;
+  title: string;
+  fileName?: string;
+  fileSize?: string;
+  owner: string;
+  issueDate: string; // YYYY-MM-DD
+  expiryDate: string; // YYYY-MM-DD or '' for non-expiring
+  notes?: string;
+}
+
+export interface SectionReadinessState {
+  sectionNumber: number;
+  applicability: SectionApplicability;
+  naReason?: string;
+  evidence: SectionEvidenceRecord[];
+}
+
+export type ProcurementDocId = 'coida' | 'sars_tax' | 'bbbee' | 'insurance' | 'organogram';
+
+export interface ProcurementDocItem {
+  id: ProcurementDocId;
+  label: string;
+  shortDesc: string;
+  required: boolean;
+  referenceNumber?: string;
+  owner: string;
+  issueDate: string;
+  expiryDate: string;
+  fileName?: string;
+  fileSize?: string;
+  notes?: string;
+}
+
+export interface ToolboxTalkEntry {
+  id: string;
+  date: string;
+  topic: string;
+  presenter: string;
+  attendeeCount: number;
+  attendanceSigned: boolean;
+  notes?: string;
+}
+
+export interface IncidentCorrectiveActionEntry {
+  id: string;
+  date: string;
+  type: 'INCIDENT' | 'NEAR_MISS' | 'UNSAFE_ACT';
+  severity: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+  description: string;
+  rootCause?: string;
+  correctiveAction: string;
+  responsiblePerson: string;
+  dueDate: string;
+  status: 'OPEN' | 'IN_PROGRESS' | 'CLOSED';
+}
+
+export interface HandoverCloseOutSignOff {
+  handoverDate: string;
+  siteOrProjectRef: string;
+  contractorSignatory: string;
+  contractorRole: string;
+  contractorSigned: boolean;
+  clientSignatory: string;
+  clientRole: string;
+  clientSigned: boolean;
+  openActionsNote: string;
+  archiveReference: string;
+  lessonsLearned: string;
+}
+
+export interface AuditCloseOutLogState {
+  toolboxTalks: ToolboxTalkEntry[];
+  incidentActions: IncidentCorrectiveActionEntry[];
+  closeOut: HandoverCloseOutSignOff;
+}
+
 // Complete Tender Safety File Draft State for Real-Time Auto-Save
 export interface TenderSafetyFileDraftState {
   version: number;
   lastSavedAt: string;
   selectedTier: ContractorTierId;
-  currentStep: 1 | 2 | 3 | 4;
+  currentStep: 1 | 2 | 3 | 4 | 5;
+  regime?: SafetyFileRegime;
+  includeProcurementPack?: boolean;
+  procurementPack?: ProcurementDocItem[];
+  sectionReadiness?: Record<number, SectionReadinessState>;
+  auditCloseOutLog?: AuditCloseOutLogState;
   profile: {
     fullName: string;
     companyName: string;

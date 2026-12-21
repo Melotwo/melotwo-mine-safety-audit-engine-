@@ -39,7 +39,8 @@ import {
   Droplets,
   RotateCcw,
   FileArchive,
-  Clock
+  Clock,
+  ClipboardCheck
 } from 'lucide-react';
 import jsPDF from 'jspdf';
 import JSZip from 'jszip';
@@ -52,7 +53,11 @@ import {
   AccessAndBlastingState,
   DrillingTelemetryState,
   WearSimulationState,
-  TenderSafetyFileDraftState
+  TenderSafetyFileDraftState,
+  SafetyFileRegime,
+  SectionReadinessState,
+  ProcurementDocItem,
+  AuditCloseOutLogState
 } from '../types/tenderTypes';
 import { 
   loadTenderDraft, 
@@ -69,6 +74,18 @@ import {
   DEFAULT_DRILLING,
   DEFAULT_WEAR_SIMULATION
 } from '../services/tenderDraftService';
+import {
+  REGIME_CONFIG,
+  MASTER_20_SECTIONS,
+  getSectionTitleAndRef,
+  computeSectionEvidenceStatus,
+  computeRecordStatus,
+  createDefaultProcurementPack,
+  createDefaultSectionReadiness,
+  createDefaultAuditCloseOutLog,
+  buildGateReadinessSummary,
+  formatGateReadinessTextReport
+} from '../services/safetyFileReadinessService';
 import { 
   createAuditLedgerVerificationRecord, 
   generateQrCodeDataUrl, 
@@ -76,6 +93,9 @@ import {
 } from '../services/qrVerificationService';
 import { PayPalEFTCheckoutModal } from './PayPalEFTCheckoutModal';
 import { ComplianceProofViewer } from './ComplianceProofViewer';
+import { SafetyFileRegimeSelector } from './SafetyFileRegimeSelector';
+import { SafetyFileReadinessManager } from './SafetyFileReadinessManager';
+import { AuditCloseOutLog } from './AuditCloseOutLog';
 import { Section21Declaration } from '../types/riskManagementTypes';
 import { INITIAL_SECTION21_DECLARATIONS } from '../services/riskManagementService';
 
@@ -200,10 +220,28 @@ export const TenderFileWizard: React.FC<TenderFileWizardProps> = ({
   const [draftState, setDraftState] = useState<TenderSafetyFileDraftState>(() => loadTenderDraft());
 
   // Step and View Navigation
-  const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4>(draftState.currentStep || 1);
+  const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4 | 5>((draftState.currentStep || 1) as 1 | 2 | 3 | 4 | 5);
   const [step2SubTab, setStep2SubTab] = useState<'TRADES' | 'CONSUMABLES' | 'BLASTING' | 'DRILLING' | 'WEAR_PHYSICS'>('TRADES');
   const [activePreviewTab, setActivePreviewTab] = useState<'blueprint' | 'live_preview'>('live_preview');
   
+  // Regime, Applicability, Procurement Pack, Evidence & Audit Close-Out Log
+  const [regime, setRegime] = useState<SafetyFileRegime>(draftState.regime === 'mining_mhsa' ? 'mining_mhsa' : 'construction_ohsa');
+  const [includeProcurementPack, setIncludeProcurementPack] = useState<boolean>(
+    typeof draftState.includeProcurementPack === 'boolean' ? draftState.includeProcurementPack : true
+  );
+  const [procurementPack, setProcurementPack] = useState<ProcurementDocItem[]>(
+    draftState.procurementPack && draftState.procurementPack.length > 0
+      ? draftState.procurementPack
+      : createDefaultProcurementPack(draftState.profile.companyName)
+  );
+  const [sectionReadiness, setSectionReadiness] = useState<Record<number, SectionReadinessState>>(
+    draftState.sectionReadiness || createDefaultSectionReadiness()
+  );
+  const [auditCloseOutLog, setAuditCloseOutLog] = useState<AuditCloseOutLogState>(
+    draftState.auditCloseOutLog ||
+      createDefaultAuditCloseOutLog(draftState.profile.companyName, draftState.profile.projectTenderName)
+  );
+
   // Specific Form States & Dynamic Tiering
   const [selectedTier, setSelectedTier] = useState<ContractorTierId>(draftState.selectedTier || 'tier_contractor_pay_per_file');
   const [customTierPriceZar, setCustomTierPriceZar] = useState<number>(draftState.customTierPriceZar || 2500);
@@ -224,7 +262,7 @@ export const TenderFileWizard: React.FC<TenderFileWizardProps> = ({
   // Payment & Unlocking state strictly tied to verified payment validation
   const [paymentValidation, setPaymentValidation] = useState<TenderPaymentStatus>(() => getTenderPaymentValidationStatus());
   const [isPaidUnlocked, setIsPaidUnlocked] = useState<boolean>(() => checkIfTenderPaidUnlocked());
-  const [viewerSection, setViewerSection] = useState<'INDEX' | 'SEC1' | 'SEC3' | 'SEC5' | 'SEC15_18' | 'SEC20' | 'SEC21'>('INDEX');
+  const [viewerSection, setViewerSection] = useState<'INDEX' | 'SEC1' | 'SEC3' | 'SEC5' | 'SEC15_18' | 'SEC20' | 'SEC21' | 'GATE'>('INDEX');
   const [isCheckoutModalOpen, setIsCheckoutModalOpen] = useState<boolean>(false);
   const [showVerificationLedgerModal, setShowVerificationLedgerModal] = useState<boolean>(false);
   
@@ -261,6 +299,11 @@ export const TenderFileWizard: React.FC<TenderFileWizardProps> = ({
         setAccessBlasting(fresh.accessBlasting);
         setDrilling(fresh.drilling);
         setWearSimulation(fresh.wearSimulation);
+        if (fresh.regime) setRegime(fresh.regime);
+        if (typeof fresh.includeProcurementPack === 'boolean') setIncludeProcurementPack(fresh.includeProcurementPack);
+        if (fresh.procurementPack) setProcurementPack(fresh.procurementPack);
+        if (fresh.sectionReadiness) setSectionReadiness(fresh.sectionReadiness);
+        if (fresh.auditCloseOutLog) setAuditCloseOutLog(fresh.auditCloseOutLog);
       }
     };
     if (typeof window !== 'undefined') {
@@ -307,6 +350,11 @@ export const TenderFileWizard: React.FC<TenderFileWizardProps> = ({
       const calculatedTotal = calculateDraftTotalAmount(selectedTier, customTierPriceZar, selectedAddOns);
       const updated = saveTenderDraft({
         currentStep,
+        regime,
+        includeProcurementPack,
+        procurementPack,
+        sectionReadiness,
+        auditCloseOutLog,
         selectedTier,
         customTierPriceZar,
         selectedAddOns,
@@ -333,6 +381,11 @@ export const TenderFileWizard: React.FC<TenderFileWizardProps> = ({
     };
   }, [
     currentStep,
+    regime,
+    includeProcurementPack,
+    procurementPack,
+    sectionReadiness,
+    auditCloseOutLog,
     selectedTier,
     customTierPriceZar,
     selectedAddOns,
@@ -350,6 +403,19 @@ export const TenderFileWizard: React.FC<TenderFileWizardProps> = ({
     diagnosticScore,
     isPaidUnlocked
   ]);
+
+  const regimeMeta = REGIME_CONFIG[regime];
+  const gateSummary = buildGateReadinessSummary({
+    regime,
+    sectionReadiness,
+    includeProcurementPack,
+    procurementPack,
+    auditCloseOutLog
+  });
+  const totalFlaggedItems =
+    gateSummary.missingItems.length +
+    gateSummary.expiredItems.length +
+    gateSummary.expiringItems.length;
 
   // Recalculate wear simulation physics when parameters change
   const handleRecalculateWear = (
@@ -389,6 +455,11 @@ export const TenderFileWizard: React.FC<TenderFileWizardProps> = ({
       setSelectedTier('tier_contractor_pay_per_file');
       setSelectedAddOns([]);
       setCustomTierPriceZar(2500);
+      setRegime('construction_ohsa');
+      setIncludeProcurementPack(true);
+      setProcurementPack(createDefaultProcurementPack(reset.profile.companyName));
+      setSectionReadiness(createDefaultSectionReadiness());
+      setAuditCloseOutLog(createDefaultAuditCloseOutLog(reset.profile.companyName, reset.profile.projectTenderName));
       setCurrentStep(1);
     }
   };
@@ -501,11 +572,17 @@ export const TenderFileWizard: React.FC<TenderFileWizardProps> = ({
       doc.setTextColor(isPaidUnlocked ? 245 : 248, isPaidUnlocked ? 158 : 113, isPaidUnlocked ? 11 : 113);
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(9.5);
-      doc.text('STATUTORY MINING SAFETY DOSSIER • MHSA ACT 29 / OHS ACT 85 OF 1993', 22, 29);
+      doc.text(
+        regime === 'mining_mhsa'
+          ? 'STATUTORY MINING SAFETY DOSSIER • MHSA ACT 29 OF 1996 & COPs (VERIFY MINE FORMATS)'
+          : 'STATUTORY CONSTRUCTION SAFETY DOSSIER • OHSA ACT 85 OF 1993 & CR 2014 (DEL)',
+        22,
+        29
+      );
 
       doc.setTextColor(255, 255, 255);
       doc.setFontSize(13);
-      doc.text('20-SECTION TENDER SAFETY DOSSIER ("THE RED FILE")', 22, 38);
+      doc.text('20-SECTION AUDIT-READY SAFETY FILE ("THE RED FILE")', 22, 38);
 
       doc.setTextColor(148, 163, 184);
       doc.setFont('helvetica', 'normal');
@@ -620,10 +697,24 @@ export const TenderFileWizard: React.FC<TenderFileWizardProps> = ({
       doc.setTextColor(15, 23, 42);
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(13);
-      doc.text('MANDATORY AGREEMENT IN TERMS OF SECTION 37(2)', 105, 20, { align: 'center' });
+      doc.text(
+        regime === 'mining_mhsa'
+          ? 'MHSA CONTRACTOR MANDATE & SECTION 10 / HOST MINE AGREEMENT'
+          : 'MANDATORY AGREEMENT IN TERMS OF SECTION 37(2)',
+        105,
+        20,
+        { align: 'center' }
+      );
       doc.setFontSize(9.5);
       doc.setFont('helvetica', 'normal');
-      doc.text('OCCUPATIONAL HEALTH AND SAFETY ACT 1993 (ACT NO. 85 OF 1993)', 105, 26, { align: 'center' });
+      doc.text(
+        regime === 'mining_mhsa'
+          ? 'MINE HEALTH AND SAFETY ACT 29 OF 1996 • VERIFY HOST MINE-SPECIFIC FORMATS'
+          : 'OCCUPATIONAL HEALTH AND SAFETY ACT 1993 (ACT NO. 85 OF 1993) • CR 2014',
+        105,
+        26,
+        { align: 'center' }
+      );
 
       doc.setDrawColor(200, 200, 200);
       doc.line(16, 30, 194, 30);
@@ -673,36 +764,26 @@ export const TenderFileWizard: React.FC<TenderFileWizardProps> = ({
       doc.setTextColor(15, 23, 42);
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(9);
-      doc.text('MASTER 20-SECTION TENDER SAFETY DOSSIER INDEX ("THE RED FILE")', 22, yPos + 55);
+      doc.text(
+        `MASTER 20-SECTION INDEX (${regimeMeta.shortLabel.toUpperCase()}) • GATE READY: ${gateSummary.readinessPct}%`,
+        22,
+        yPos + 55
+      );
 
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(7.5);
-      const sectionsList = [
-        '• Section 01: OHS Act 37(2) Legal Mandatary Agreement',
-        '• Section 02: CIPC Registration & COID Letter of Good Standing',
-        '• Section 03: Section 16.2 & Statutory Duty-Bearer Letters',
-        '• Section 04: Baseline Risk Assessment (HIRA) & Issue-Based Matrices',
-        `• Section 05: Safe Work Procedures (${totalSwps} Active Trade SWPs)`,
-        `• Section 06: Method Statements (${totalMethodStatements} Scopes of Work)`,
-        '• Section 07: Fall Protection Plan & Working at Heights Protocol',
-        '• Section 08: Daily Machine, Ladder & Power Tool Inspection Logs',
-        '• Section 09: Hazardous Chemical Substances (HCS) Registers & 16-Pt SDS',
-        '• Section 10: PPE Issuance & Material Degradation Inspection Registers',
-        '• Section 11: Emergency Preparedness & Evacuation Action Plan',
-        '• Section 12: Incident Notification GAR 9 & Root-Cause Protocols',
-        '• Section 13: 12-Week Modular Toolbox Talk Schedule & Sign-Offs',
-        '• Section 14: Employee Induction Records & Medical Surveillance Matrix',
-        '• Section 15: Industrial Consumable & Gas Reticulation Infrastructure Registers',
-        '• Section 16: Underground Turnstile Headcount & Blasting Zone Clearance Protocols',
-        '• Section 17: Core Drilling & Fluid Return Telemetry Operational Logs',
-        '• Section 18: Predictive Physics Wear Simulations & Degradation Schedules',
-        '• Section 19: Environmental Waste Management & Effluent Discharge Log',
-        '• Section 20: Cryptographic Audit Ledger Verification & SACPCMP Seal'
-      ];
+      doc.setFontSize(6.6);
+      const sectionsList = MASTER_20_SECTIONS.map(sec => {
+        const st = sectionReadiness[sec.number];
+        const appTag = st?.applicability === 'NA' ? 'N/A' : st?.applicability === 'PENDING' ? 'PEND' : 'APP';
+        const evTag = st?.applicability === 'NA' ? 'EXCL' : computeSectionEvidenceStatus(st);
+        const { title } = getSectionTitleAndRef(sec, regime);
+        const shortTitle = title.length > 36 ? `${title.slice(0, 35)}...` : title;
+        return `${sec.code} [${appTag}|${evTag}] ${shortTitle}`;
+      });
 
       let secY = yPos + 63;
       sectionsList.slice(0, 10).forEach(s => {
-        doc.text(s, 22, secY);
+        doc.text(s, 20, secY);
         secY += 6;
       });
       secY = yPos + 63;
@@ -972,6 +1053,100 @@ export const TenderFileWizard: React.FC<TenderFileWizardProps> = ({
 
       addWatermarkToPage();
 
+      // ================= PAGE 6: PROCUREMENT PACK, GATE-READINESS & CLOSE-OUT LOG =================
+      doc.addPage();
+      doc.setFillColor(255, 255, 255);
+      doc.rect(0, 0, 210, 297, 'F');
+      doc.setTextColor(15, 23, 42);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(11.5);
+      doc.text('GATE-READINESS SUMMARY, PROCUREMENT PACK & AUDIT CLOSE-OUT LOG', 105, 18, { align: 'center' });
+      doc.setFontSize(8);
+      doc.setFont('helvetica', 'normal');
+      doc.text(`Regime: ${regimeMeta.label}  |  Regulator: ${regimeMeta.regulator}`, 105, 24, { align: 'center' });
+      doc.line(16, 28, 194, 28);
+
+      let sumY = 36;
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9);
+      doc.text(
+        `READINESS SCORE: ${gateSummary.readinessPct}%  (${gateSummary.applicableCount} Applicable | ${gateSummary.pendingCount} Pending | ${gateSummary.naCount} N/A | ${gateSummary.expiredCount + gateSummary.missingCount} Missing/Expired | ${gateSummary.expiringCount} Expiring <=30d)`,
+        16,
+        sumY
+      );
+      sumY += 8;
+
+      if (includeProcurementPack) {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.5);
+        doc.text('TENDER & PROCUREMENT DOCS GROUP (INCLUDED):', 16, sumY);
+        sumY += 6;
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.5);
+        procurementPack.forEach(pDoc => {
+          const pStatus = computeRecordStatus(pDoc);
+          doc.text(
+            `• ${pDoc.label} [${pStatus}] — Owner: ${pDoc.owner || 'Unassigned'} | Expiry: ${pDoc.expiryDate || 'No Expiry'} | File: ${pDoc.fileName || 'Missing'}`,
+            18,
+            sumY
+          );
+          sumY += 5.5;
+        });
+        sumY += 4;
+      }
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.5);
+      doc.text('MISSING OR EXPIRING ITEMS TO CLEAR BEFORE GATE ENTRY:', 16, sumY);
+      sumY += 6;
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.2);
+      const allFlagged = [...gateSummary.expiredItems, ...gateSummary.missingItems, ...gateSummary.expiringItems].slice(0, 12);
+      if (allFlagged.length === 0) {
+        doc.text('• No missing, expired, or expiring items flagged for active sections.', 18, sumY);
+        sumY += 6;
+      } else {
+        allFlagged.forEach(item => {
+          const line = `[${item.code}] ${item.status} — ${item.label} (${item.detail})`;
+          doc.text(line.slice(0, 112), 18, sumY);
+          sumY += 5.2;
+        });
+      }
+      sumY += 5;
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.5);
+      doc.text(`TOOLBOX TALKS (${auditCloseOutLog.toolboxTalks.length}) & INCIDENT/NEAR-MISS ACTIONS (${auditCloseOutLog.incidentActions.length}):`, 16, sumY);
+      sumY += 6;
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.2);
+      auditCloseOutLog.toolboxTalks.slice(0, 5).forEach(t => {
+        doc.text(`• TBT ${t.date}: ${t.topic.slice(0, 62)} — ${t.presenter} (${t.attendeeCount} crew, ${t.attendanceSigned ? 'Signed' : 'Unsigned'})`, 18, sumY);
+        sumY += 5;
+      });
+      auditCloseOutLog.incidentActions.slice(0, 5).forEach(a => {
+        doc.text(`• ${a.type} [${a.status}/${a.severity}] ${a.date}: ${a.description.slice(0, 52)} — Owner: ${a.responsiblePerson}`, 18, sumY);
+        sumY += 5;
+      });
+      sumY += 6;
+
+      doc.setFillColor(248, 250, 252);
+      doc.roundedRect(16, Math.min(sumY, 232), 178, 42, 2, 2, 'F');
+      doc.setDrawColor(203, 213, 225);
+      doc.roundedRect(16, Math.min(sumY, 232), 178, 42, 2, 2, 'D');
+      const coY = Math.min(sumY, 232) + 8;
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.5);
+      doc.text('HANDOVER & CLOSE-OUT SIGN-OFF', 22, coY);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.5);
+      doc.text(`Project Ref: ${auditCloseOutLog.closeOut.siteOrProjectRef}   |   Archive Ref: ${auditCloseOutLog.closeOut.archiveReference}`, 22, coY + 7);
+      doc.text(`Contractor: ${auditCloseOutLog.closeOut.contractorSignatory || '_______________'} (${auditCloseOutLog.closeOut.contractorSigned ? 'SIGNED' : 'PENDING'})`, 22, coY + 15);
+      doc.text(`Client Rep: ${auditCloseOutLog.closeOut.clientSignatory || '_______________'} (${auditCloseOutLog.closeOut.clientSigned ? 'SIGNED' : 'PENDING'})   |   Date: ${auditCloseOutLog.closeOut.handoverDate || '___________'}`, 22, coY + 23);
+      doc.text(`Note: Always verify host site-specific / mine COP formats directly with the principal employer.`, 22, coY + 30);
+
+      addWatermarkToPage();
+
       const fileName = `${profile.companyName.replace(/[^a-zA-Z0-9]/g, '_')}_20_Section_Tender_Safety_File.pdf`;
       return { doc, fileName, verification };
   };
@@ -1102,6 +1277,45 @@ INCLUDED DOSSIER ARTIFACTS:
 8. 07_Verification_Seal_QR.png (High-Resolution QR Seal for Print & Binders)
 9. 08_MHSA_Section_21_OEM_Safety_Declarations.json (Statutory Manufacturer Safety Certificates)
 `;
+      zip.file(
+        '09_Gate_Readiness_Summary.txt',
+        formatGateReadinessTextReport({
+          companyName: profile.companyName,
+          projectTenderName: profile.projectTenderName,
+          regime,
+          summary: gateSummary
+        })
+      );
+
+      zip.file(
+        '10_Procurement_Pack_and_Evidence_Index.json',
+        JSON.stringify(
+          {
+            generatedAt: new Date().toISOString(),
+            regime: regimeMeta.label,
+            regulator: regimeMeta.regulator,
+            includeProcurementPack,
+            procurementPack,
+            sectionReadiness
+          },
+          null,
+          2
+        )
+      );
+
+      zip.file(
+        '11_Audit_and_CloseOut_Log.json',
+        JSON.stringify(
+          {
+            generatedAt: new Date().toISOString(),
+            companyName: profile.companyName,
+            auditCloseOutLog
+          },
+          null,
+          2
+        )
+      );
+
       zip.file('00_Compliance_Manifesto_and_Readiness_Index.txt', manifesto);
 
       const zipBlob = await zip.generateAsync({ type: 'blob' });
@@ -1233,12 +1447,13 @@ INCLUDED DOSSIER ARTIFACTS:
       </div>
 
       {/* Step Navigation Bar */}
-      <div className="grid grid-cols-4 border-b border-slate-800/80 bg-slate-950/50 text-[10px] sm:text-xs font-mono shrink-0">
+      <div className="grid grid-cols-5 border-b border-slate-800/80 bg-slate-950/50 text-[10px] sm:text-xs font-mono shrink-0">
         {[
           { step: 1, label: 'Profile & Tier', short: 'Profile', icon: Building2 },
-          { step: 2, label: 'Operations & Telemetry', short: 'Operations', icon: Activity },
-          { step: 3, label: 'Duty Appointments', short: 'Appointees', icon: Users },
-          { step: 4, label: 'Dossier & QR Export', short: 'Export', icon: FileSpreadsheet }
+          { step: 2, label: 'Operations', short: 'Ops', icon: Activity },
+          { step: 3, label: 'Readiness & Docs', short: 'Readiness', icon: ClipboardCheck },
+          { step: 4, label: 'Appointees & Log', short: 'Log', icon: Users },
+          { step: 5, label: 'Dossier & Export', short: 'Export', icon: FileSpreadsheet }
         ].map((item) => {
           const isActive = currentStep === item.step;
           const isDone = currentStep > item.step;
@@ -1247,8 +1462,8 @@ INCLUDED DOSSIER ARTIFACTS:
             <button
               key={item.step}
               type="button"
-              onClick={() => setCurrentStep(item.step as any)}
-              className={`py-2.5 sm:py-3 px-1 sm:px-3 flex items-center justify-center gap-1 sm:gap-1.5 transition-colors border-b-2 cursor-pointer truncate ${
+              onClick={() => setCurrentStep(item.step as 1 | 2 | 3 | 4 | 5)}
+              className={`py-2.5 sm:py-3 px-1 sm:px-2 flex items-center justify-center gap-1 sm:gap-1.5 transition-colors border-b-2 cursor-pointer truncate ${
                 isActive
                   ? 'border-red-500 text-red-400 bg-red-600/10 font-bold'
                   : isDone
@@ -1264,6 +1479,14 @@ INCLUDED DOSSIER ARTIFACTS:
           );
         })}
       </div>
+
+      {/* Persistent Regime & Mode Selector */}
+      <SafetyFileRegimeSelector
+        regime={regime}
+        onChange={setRegime}
+        readinessPct={gateSummary.readinessPct}
+        flaggedCount={totalFlaggedItems}
+      />
 
       {/* Wizard Body Content */}
       <div className="p-4 sm:p-6 md:p-8 overflow-y-auto overscroll-contain flex-1 min-h-0 space-y-6">
@@ -2250,16 +2473,32 @@ INCLUDED DOSSIER ARTIFACTS:
           </div>
         )}
 
-        {/* ================= STEP 3: Statutory Staff Appointments ================= */}
+        {/* ================= STEP 3: 20-Section Applicability, Evidence Tracker & Procurement Pack ================= */}
         {currentStep === 3 && (
-          <div className="space-y-5 animate-in fade-in duration-200">
+          <SafetyFileReadinessManager
+            regime={regime}
+            companyName={profile.companyName}
+            projectTenderName={profile.projectTenderName}
+            sectionReadiness={sectionReadiness}
+            onChangeSectionReadiness={setSectionReadiness}
+            includeProcurementPack={includeProcurementPack}
+            onToggleProcurementPack={setIncludeProcurementPack}
+            procurementPack={procurementPack}
+            onChangeProcurementPack={setProcurementPack}
+            gateSummary={gateSummary}
+          />
+        )}
+
+        {/* ================= STEP 4: Statutory Staff Appointments & Audit Close-Out Log ================= */}
+        {currentStep === 4 && (
+          <div className="space-y-6 animate-in fade-in duration-200">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-2 border-b border-slate-800 gap-2">
               <div>
                 <h4 className="text-xs sm:text-sm font-bold text-white uppercase tracking-wider font-mono text-red-400">
-                  Step 3: Statutory Appointments &amp; Duty Bearers
+                  Step 4: Statutory Appointments &amp; Duty Bearers ({regimeMeta.shortLabel})
                 </h4>
                 <p className="text-[11px] sm:text-xs text-slate-400">
-                  Assign statutory roles. MeloTwo auto-compiles legal appointment letters under OHS Act 85 of 1993 and Construction Regulations 2014.
+                  Assign statutory roles under {regimeMeta.primaryStatute}.
                 </p>
               </div>
               <button
@@ -2275,7 +2514,7 @@ INCLUDED DOSSIER ARTIFACTS:
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-[11px] font-semibold text-slate-300 mb-1">
-                  16.2 Assistant to CEO / Site Lead *
+                  {regimeMeta.leadAppointeeLabel} *
                 </label>
                 <input
                   type="text"
@@ -2286,7 +2525,7 @@ INCLUDED DOSSIER ARTIFACTS:
               </div>
               <div>
                 <label className="block text-[11px] font-semibold text-slate-300 mb-1">
-                  Construction Manager (CR 8.1) *
+                  {regimeMeta.managerAppointeeLabel} *
                 </label>
                 <input
                   type="text"
@@ -2297,7 +2536,7 @@ INCLUDED DOSSIER ARTIFACTS:
               </div>
               <div>
                 <label className="block text-[11px] font-semibold text-slate-300 mb-1">
-                  Lead Risk Assessor (HIRA CR 9) *
+                  {regimeMeta.riskAssessmentTerm} Lead *
                 </label>
                 <input
                   type="text"
@@ -2308,7 +2547,7 @@ INCLUDED DOSSIER ARTIFACTS:
               </div>
               <div>
                 <label className="block text-[11px] font-semibold text-slate-300 mb-1">
-                  Incident Investigator (GAR 9) *
+                  Incident Investigator ({regimeMeta.incidentRef}) *
                 </label>
                 <input
                   type="text"
@@ -2319,7 +2558,7 @@ INCLUDED DOSSIER ARTIFACTS:
               </div>
               <div>
                 <label className="block text-[11px] font-semibold text-slate-300 mb-1">
-                  GSR 3 First Aider Name *
+                  {regime === 'mining_mhsa' ? 'Certified First Aider (Mine Rescue / Shift)' : 'GSR 3 First Aider Name'} *
                 </label>
                 <input
                   type="text"
@@ -2340,11 +2579,20 @@ INCLUDED DOSSIER ARTIFACTS:
                 />
               </div>
             </div>
+
+            <div className="pt-4 border-t border-slate-800">
+              <AuditCloseOutLog
+                regime={regime}
+                companyName={profile.companyName}
+                auditCloseOutLog={auditCloseOutLog}
+                onChange={setAuditCloseOutLog}
+              />
+            </div>
           </div>
         )}
 
-        {/* ================= STEP 4: Live Preview, QR Verification & Checkout Unlocking ================= */}
-        {currentStep === 4 && (
+        {/* ================= STEP 5: Live Preview, QR Verification & Checkout Unlocking ================= */}
+        {currentStep === 5 && (
           <div className="space-y-6 animate-in fade-in duration-200">
             
             {/* Unlocked / Paid Status Banner */}
@@ -2476,12 +2724,13 @@ INCLUDED DOSSIER ARTIFACTS:
               {/* Document Viewer Navigation Tabs */}
               <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none text-[11px] font-mono">
                 {[
-                  { id: 'INDEX', label: '1. Index & Cover' },
-                  { id: 'SEC1', label: '2. Sec 01: 37(2) Legal Agreement' },
-                  { id: 'SEC3', label: '3. Sec 03: Legal Appointments' },
-                  { id: 'SEC5', label: '4. Sec 05: Trade SWPs' },
-                  { id: 'SEC15_18', label: '5. Sec 15-18: Telemetry & Wear' },
-                  { id: 'SEC20', label: '6. Sec 20: Audit Ledger QR' }
+                  { id: 'INDEX', label: '1. Index & Status' },
+                  { id: 'GATE', label: `2. Gate Summary (${totalFlaggedItems})` },
+                  { id: 'SEC1', label: `3. Sec 01: ${regime === 'mining_mhsa' ? 'MHSA Mandate' : '37(2) Agreement'}` },
+                  { id: 'SEC3', label: '4. Sec 03: Appointees' },
+                  { id: 'SEC5', label: '5. Sec 05: Trade SWPs' },
+                  { id: 'SEC15_18', label: '6. Sec 15-18: Ops & Wear' },
+                  { id: 'SEC20', label: '7. Sec 20: Audit QR' }
                 ].map(tab => (
                   <button
                     key={tab.id}
@@ -2550,32 +2799,59 @@ INCLUDED DOSSIER ARTIFACTS:
                   {viewerSection === 'INDEX' && (
                     <div className="space-y-3 font-mono">
                       <div className="border-b border-slate-800 pb-2">
-                        <div className="text-[10px] text-amber-400 uppercase">Document Class: 20-Section Mining Tender Red File</div>
+                        <div className="text-[10px] text-amber-400 uppercase">
+                          {regimeMeta.badgeText} • Gate Readiness: {gateSummary.readinessPct}% • Procurement Pack: {includeProcurementPack ? 'Included' : 'Excluded'}
+                        </div>
                         <h5 className="text-sm font-bold text-white">{profile.companyName}</h5>
-                        <div className="text-[11px] text-slate-400">Project / Tender: {profile.projectTenderName || 'Industrial Site Works'} | Client: {profile.clientPrincipalName || 'Anglo American / Transnet'}</div>
+                        <div className="text-[11px] text-slate-400">
+                          Project / Tender: {profile.projectTenderName || 'Industrial Site Works'} | Client: {profile.clientPrincipalName || 'Principal Employer'}
+                        </div>
                       </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
-                        <div>• Section 01: OHS Act 37(2) Mandatary Agreement</div>
-                        <div>• Section 02: CIPC Registration &amp; COID Standing</div>
-                        <div>• Section 03: Section 16.2 &amp; Statutory Letters</div>
-                        <div>• Section 04: Baseline Risk Assessment (HIRA)</div>
-                        <div>• Section 05: Safe Work Procedures ({totalSwps} SWPs)</div>
-                        <div>• Section 06: Method Statements ({totalMethodStatements} Scopes)</div>
-                        <div>• Section 07: Fall Protection &amp; Heights Plan</div>
-                        <div>• Section 08: Daily Machine &amp; Tool Inspection Logs</div>
-                        <div>• Section 09: Hazardous Chemical Registers &amp; SDS</div>
-                        <div>• Section 10: PPE Issuance &amp; Degradation Log</div>
-                        <div>• Section 11: Emergency Preparedness Action Plan</div>
-                        <div>• Section 12: Incident Notification GAR 9 Protocols</div>
-                        <div>• Section 13: 12-Week Modular Toolbox Schedule</div>
-                        <div>• Section 14: Employee Inductions &amp; Medicals</div>
-                        <div>• Section 15: Gas Reticulation Infrastructure Log</div>
-                        <div>• Section 16: Underground Turnstile &amp; Blasting Log</div>
-                        <div>• Section 17: Core Drilling Telemetry Log</div>
-                        <div>• Section 18: Automated Physics Wear Modeling</div>
-                        <div>• Section 19: Environmental Waste Log</div>
-                        <div>• Section 20: Cryptographic Audit Ledger &amp; QR Seal</div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
+                        {MASTER_20_SECTIONS.map(sec => {
+                          const st = sectionReadiness[sec.number];
+                          const app = st?.applicability || sec.defaultApplicability;
+                          const evStatus = app === 'NA' ? 'N/A' : computeSectionEvidenceStatus(st);
+                          const { title } = getSectionTitleAndRef(sec, regime);
+                          return (
+                            <div key={sec.number} className="flex items-start justify-between gap-2 p-1.5 rounded bg-slate-950/60 border border-slate-800/80">
+                              <span className={`truncate ${app === 'NA' ? 'line-through text-slate-500' : 'text-slate-200'}`}>
+                                {sec.code}: {title}
+                              </span>
+                              <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded shrink-0 ${
+                                app === 'NA'
+                                  ? 'bg-slate-800 text-slate-400'
+                                  : evStatus === 'VALID'
+                                  ? 'bg-emerald-500/15 text-emerald-300'
+                                  : evStatus === 'EXPIRING_SOON'
+                                  ? 'bg-amber-500/15 text-amber-300'
+                                  : 'bg-rose-500/15 text-rose-300'
+                              }`}>
+                                {app === 'NA' ? 'N/A' : app === 'PENDING' ? 'PEND' : evStatus}
+                              </span>
+                            </div>
+                          );
+                        })}
                       </div>
+                    </div>
+                  )}
+
+                  {viewerSection === 'GATE' && (
+                    <div className="space-y-3 font-mono text-[11px]">
+                      <div className="border-b border-slate-800 pb-2 flex items-center justify-between">
+                        <h5 className="font-bold text-white text-xs uppercase">
+                          Missing or Expiring Items — Gate-Readiness Summary
+                        </h5>
+                        <span className="text-amber-400 font-bold">{gateSummary.readinessPct}% Ready</span>
+                      </div>
+                      <pre className="whitespace-pre-wrap text-[10px] leading-relaxed text-slate-200 bg-slate-950 p-3 rounded-lg border border-slate-800">
+                        {formatGateReadinessTextReport({
+                          companyName: profile.companyName,
+                          projectTenderName: profile.projectTenderName,
+                          regime,
+                          summary: gateSummary
+                        })}
+                      </pre>
                     </div>
                   )}
 
@@ -2803,13 +3079,13 @@ INCLUDED DOSSIER ARTIFACTS:
         </button>
 
         <div className="text-[11px] sm:text-xs text-slate-400 font-mono hidden xs:block">
-          Step {currentStep} of 4 • {currentStep === 4 ? 'Ready to Export' : 'In Progress'}
+          Step {currentStep} of 5 • {currentStep === 5 ? 'Ready to Export' : `${gateSummary.readinessPct}% Gate Ready`}
         </div>
 
-        {currentStep < 4 ? (
+        {currentStep < 5 ? (
           <button
             type="button"
-            onClick={() => setCurrentStep(prev => (prev < 4 ? (prev + 1 as any) : prev))}
+            onClick={() => setCurrentStep(prev => (prev < 5 ? ((prev + 1) as 1 | 2 | 3 | 4 | 5) : prev))}
             className="px-4 sm:px-5 py-2.5 bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white text-xs font-bold uppercase tracking-wider rounded-xl transition-all shadow-md shadow-red-950/40 border border-red-500/60 flex items-center gap-1.5 cursor-pointer shrink-0 active:scale-95"
           >
             <span>Next Step</span>

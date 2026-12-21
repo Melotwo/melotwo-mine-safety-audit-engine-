@@ -9,6 +9,11 @@ import {
   CONTRACTOR_TIERS,
   TENDER_ADDONS
 } from '../types/tenderTypes';
+import {
+  createDefaultProcurementPack,
+  createDefaultSectionReadiness,
+  createDefaultAuditCloseOutLog
+} from './safetyFileReadinessService';
 
 export const TENDER_DRAFT_STORAGE_KEY = 'melotwo_tender_file_draft';
 export const TENDER_PAID_UNLOCKED_KEY = 'melotwo_tender_paid_unlocked';
@@ -160,6 +165,14 @@ export const INITIAL_TENDER_DRAFT: TenderSafetyFileDraftState = {
   diagnosticScore: 84,
   totalAmountZar: 2500,
   currentStep: 1,
+  regime: 'construction_ohsa',
+  includeProcurementPack: true,
+  procurementPack: createDefaultProcurementPack('Apex Trade & Civils (Pty) Ltd'),
+  sectionReadiness: createDefaultSectionReadiness(),
+  auditCloseOutLog: createDefaultAuditCloseOutLog(
+    'Apex Trade & Civils (Pty) Ltd',
+    'Tender No. PR-2026/088: Site Subcontract & Maintenance Facility'
+  ),
   profile: {
     fullName: 'David Khumalo',
     companyName: 'Apex Trade & Civils (Pty) Ltd',
@@ -286,6 +299,37 @@ export function loadTenderDraft(): TenderSafetyFileDraftState {
       selectedAddOns,
       totalAmountZar,
       // Deep merge modules to ensure new fields are populated cleanly
+      regime: parsed.regime === 'mining_mhsa' ? 'mining_mhsa' : 'construction_ohsa',
+      includeProcurementPack:
+        typeof parsed.includeProcurementPack === 'boolean' ? parsed.includeProcurementPack : true,
+      procurementPack:
+        Array.isArray(parsed.procurementPack) && parsed.procurementPack.length > 0
+          ? parsed.procurementPack
+          : createDefaultProcurementPack(parsed.profile?.companyName || INITIAL_TENDER_DRAFT.profile.companyName),
+      sectionReadiness:
+        parsed.sectionReadiness && typeof parsed.sectionReadiness === 'object'
+          ? { ...createDefaultSectionReadiness(), ...parsed.sectionReadiness }
+          : createDefaultSectionReadiness(),
+      auditCloseOutLog:
+        parsed.auditCloseOutLog && typeof parsed.auditCloseOutLog === 'object'
+          ? {
+              ...createDefaultAuditCloseOutLog(
+                parsed.profile?.companyName || INITIAL_TENDER_DRAFT.profile.companyName,
+                parsed.profile?.projectTenderName || INITIAL_TENDER_DRAFT.profile.projectTenderName
+              ),
+              ...parsed.auditCloseOutLog,
+              closeOut: {
+                ...createDefaultAuditCloseOutLog(
+                  parsed.profile?.companyName || INITIAL_TENDER_DRAFT.profile.companyName,
+                  parsed.profile?.projectTenderName || INITIAL_TENDER_DRAFT.profile.projectTenderName
+                ).closeOut,
+                ...(parsed.auditCloseOutLog.closeOut || {})
+              }
+            }
+          : createDefaultAuditCloseOutLog(
+              parsed.profile?.companyName || INITIAL_TENDER_DRAFT.profile.companyName,
+              parsed.profile?.projectTenderName || INITIAL_TENDER_DRAFT.profile.projectTenderName
+            ),
       consumables: {
         ...DEFAULT_CONSUMABLES,
         ...(parsed.consumables || {})

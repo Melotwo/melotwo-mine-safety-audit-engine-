@@ -29,6 +29,8 @@ export function resolveApiUrl(path: string): string {
   return `${API_BASE_URL}${path}`;
 }
 
+const FETCH_PATCHED_FLAG = '__melotwoApiFetchPatched';
+
 /**
  * When deployed as a static bundle on GitHub Pages with an external Express API
  * configured via VITE_API_BASE_URL, rewrite relative `/api/...` fetch calls automatically.
@@ -37,15 +39,62 @@ export function installApiBaseFetchInterceptor(): void {
   if (typeof window === 'undefined' || !API_BASE_URL || typeof window.fetch !== 'function') {
     return;
   }
-  const originalFetch = window.fetch.bind(window);
-  window.fetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+
+  // No-op when targeting the current origin
+  if (API_BASE_URL === window.location.origin) {
+    return;
+  }
+
+  // Preserve same-origin Express `/api/*` routes in local/preview hosts when
+  // VITE_API_BASE_URL is pointed at the static site URL rather than a dedicated API host.
+  const hostname = window.location.hostname || '';
+  const isLocalOrPreviewHost =
+    hostname === 'localhost' ||
+    hostname === '127.0.0.1' ||
+    hostname.endsWith('.run.app');
+  if (isLocalOrPreviewHost && API_BASE_URL === SITE_URL) {
+    return;
+  }
+
+  const originalFetch = window.fetch;
+  if ((originalFetch as unknown as Record<string, unknown>)[FETCH_PATCHED_FLAG]) {
+    return;
+  }
+
+  const boundFetch = originalFetch.bind(window);
+  const wrappedFetch: typeof window.fetch = (
+    input: RequestInfo | URL,
+    init?: RequestInit
+  ): Promise<Response> => {
     if (typeof input === 'string' && input.startsWith('/api/')) {
-      return originalFetch(`${API_BASE_URL}${input}`, init);
+      return boundFetch(`${API_BASE_URL}${input}`, init);
     }
-    if (input instanceof Request && input.url.startsWith(`${window.location.origin}/api/`)) {
+    if (
+      typeof Request !== 'undefined' &&
+      input instanceof Request &&
+      input.url.startsWith(`${window.location.origin}/api/`)
+    ) {
       const relativeApiPath = input.url.slice(window.location.origin.length);
-      return originalFetch(new Request(`${API_BASE_URL}${relativeApiPath}`, input), init);
+      return boundFetch(new Request(`${API_BASE_URL}${relativeApiPath}`, input), init);
     }
-    return originalFetch(input, init);
+    return boundFetch(input, init);
   };
+
+  Object.defineProperty(wrappedFetch, FETCH_PATCHED_FLAG, { value: true });
+
+  // Safari/WebKit and sandboxed runtimes can expose window.fetch as getter-only or non-writable.
+  try {
+    const descriptor = Object.getOwnPropertyDescriptor(window, 'fetch');
+    if (descriptor && descriptor.configurable === false && descriptor.writable !== true) {
+      return;
+    }
+    Object.defineProperty(window, 'fetch', {
+      value: wrappedFetch,
+      writable: true,
+      configurable: true,
+      enumerable: descriptor ? descriptor.enumerable : true
+    });
+  } catch (err) {
+    console.warn('[MeloTwo] Unable to override readonly window.fetch; using default fetch.', err);
+  }
 }
