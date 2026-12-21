@@ -62,14 +62,46 @@ body {
   animation: fade-in-up 0.3s ease-out forwards;
 }
 
-/* Print CSS rules for DMRE Audit Reports */
+/* Print CSS rules for Statutory Safety File Sheets & Audit Reports */
 @media print {
-  body {
-    background-color: #ffffff !important;
-    color: #0f172a !important;
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
   }
-  header, nav, button, footer, .no-print {
+  html, body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    width: auto !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  header, nav, footer, .no-print {
     display: none !important;
+  }
+  #tender-file-wizard-backdrop,
+  #tender-file {
+    position: static !important;
+    background: #ffffff !important;
+    border: none !important;
+    box-shadow: none !important;
+    max-height: none !important;
+    height: auto !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .statutory-print-sheet {
+    position: static !important;
+    max-width: none !important;
+    width: 100% !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
   .printable-report {
     display: block !important;

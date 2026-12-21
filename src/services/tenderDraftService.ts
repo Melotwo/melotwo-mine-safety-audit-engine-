@@ -14,6 +14,7 @@ import {
   createDefaultSectionReadiness,
   createDefaultAuditCloseOutLog
 } from './safetyFileReadinessService';
+import { createDefaultEquipmentRegisters } from './statutoryRegimeService';
 
 export const TENDER_DRAFT_STORAGE_KEY = 'melotwo_tender_file_draft';
 export const TENDER_PAID_UNLOCKED_KEY = 'melotwo_tender_paid_unlocked';
@@ -171,8 +172,9 @@ export const INITIAL_TENDER_DRAFT: TenderSafetyFileDraftState = {
   sectionReadiness: createDefaultSectionReadiness(),
   auditCloseOutLog: createDefaultAuditCloseOutLog(
     'Apex Trade & Civils (Pty) Ltd',
-    'Tender No. PR-2026/088: Site Subcontract & Maintenance Facility'
+    'Contract Ref. PR-2026/088: Site Maintenance & Civils Works'
   ),
+  equipmentRegisters: createDefaultEquipmentRegisters(['building_renovation', 'painting_decorating'], 'construction_ohsa'),
   profile: {
     fullName: 'David Khumalo',
     companyName: 'Apex Trade & Civils (Pty) Ltd',
@@ -183,8 +185,8 @@ export const INITIAL_TENDER_DRAFT: TenderSafetyFileDraftState = {
     cipcRegNumber: '2021/847291/07',
     coidNumber: '990001248573',
     sarsPin: '9482716301',
-    projectTenderName: 'Tender No. PR-2026/088: Site Subcontract & Maintenance Facility',
-    clientPrincipalName: 'Anglo Operations / Municipal Infrastructure Unit'
+    projectTenderName: 'Contract Ref. PR-2026/088: Site Maintenance & Civils Works',
+    clientPrincipalName: 'Gauteng Infrastructure Unit (Principal Client)'
   },
   docUploads: {
     coid: { name: 'COID Letter of Good Standing', uploaded: true, fileName: 'Apex_COID_Valid_2026.pdf', size: '342 KB' },
@@ -194,25 +196,25 @@ export const INITIAL_TENDER_DRAFT: TenderSafetyFileDraftState = {
   },
   selectedTrades: ['building_renovation', 'painting_decorating'],
   staff: {
-    ceoSupervisorName: 'David Khumalo (OHS 16.2 Appointee)',
+    ceoSupervisorName: 'David Khumalo',
     ceoSupervisorId: '840612 5182 084',
-    constructionManagerName: 'David Khumalo (CR 8.1 Manager)',
-    assistantManagerName: 'Thabo Mokoena (CR 8.2 Assistant)',
-    firstAiderName: 'Thabo Mokoena (Level 2 Certified)',
+    constructionManagerName: 'David Khumalo',
+    assistantManagerName: 'Thabo Mokoena',
+    firstAiderName: 'Thabo Mokoena',
     firstAiderExpiry: '2027-11-30',
-    fireMarshalName: 'Sipho Sithole (Appointed Marshall)',
-    safetyRepName: 'Lerato Ndlovu (SHE Rep Sec 17)',
-    riskAssessorName: 'David Khumalo (HIRA Qualified)',
-    incidentInvestigatorName: 'David Khumalo (GAR 9)'
+    fireMarshalName: 'Sipho Sithole',
+    safetyRepName: 'Lerato Ndlovu',
+    riskAssessorName: 'David Khumalo',
+    incidentInvestigatorName: 'David Khumalo'
   },
   consumables: DEFAULT_CONSUMABLES,
   accessBlasting: DEFAULT_ACCESS_BLASTING,
   drilling: DEFAULT_DRILLING,
   wearSimulation: DEFAULT_WEAR_SIMULATION,
   resolvedRedFlags: [],
-  customNotes: 'Compiled in strict accordance with SANS 10119 and SACPCMP Guidelines.',
+  customNotes: 'Compiled for statutory contract site submission. Retain signed originals on site.',
   isPaidUnlocked: false,
-  verificationCode: `MT-TDR-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`
+  verificationCode: `MT-SF-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`
 };
 
 /**
@@ -329,6 +331,13 @@ export function loadTenderDraft(): TenderSafetyFileDraftState {
           : createDefaultAuditCloseOutLog(
               parsed.profile?.companyName || INITIAL_TENDER_DRAFT.profile.companyName,
               parsed.profile?.projectTenderName || INITIAL_TENDER_DRAFT.profile.projectTenderName
+            ),
+      equipmentRegisters:
+        Array.isArray(parsed.equipmentRegisters) && parsed.equipmentRegisters.length > 0
+          ? parsed.equipmentRegisters
+          : createDefaultEquipmentRegisters(
+              Array.isArray(parsed.selectedTrades) ? parsed.selectedTrades : INITIAL_TENDER_DRAFT.selectedTrades,
+              parsed.regime === 'mining_mhsa' ? 'mining_mhsa' : 'construction_ohsa'
             ),
       consumables: {
         ...DEFAULT_CONSUMABLES,

@@ -314,6 +314,45 @@ export interface AuditCloseOutLogState {
   closeOut: HandoverCloseOutSignOff;
 }
 
+export type EquipmentRegisterCategory =
+  | 'lifting'
+  | 'mobile_plant'
+  | 'electrical'
+  | 'traffic_roadworks'
+  | 'heights_scaffolding'
+  | 'food_hygiene'
+  | 'emergency_gas_ppe';
+
+export type InspectionFrequency =
+  | 'PRE_SHIFT'
+  | 'DAILY_PRE_USE'
+  | 'WEEKLY'
+  | 'MONTHLY'
+  | 'QUARTERLY'
+  | 'SIX_MONTHLY'
+  | 'ANNUAL'
+  | 'PER_SETUP';
+
+export interface EquipmentRegisterEntry {
+  id: string;
+  assetCode: string;
+  description: string;
+  locationOrArea: string;
+  frequency: InspectionFrequency;
+  lastInspectionDate: string;
+  nextDueOrExpiryDate: string;
+  responsiblePerson: string;
+  certificateRef?: string;
+  status: 'VALID' | 'DUE_SOON' | 'OVERDUE' | 'PENDING';
+}
+
+export interface EquipmentRegisterSlot {
+  category: EquipmentRegisterCategory;
+  enabled: boolean;
+  items: EquipmentRegisterEntry[];
+  notes?: string;
+}
+
 // Complete Tender Safety File Draft State for Real-Time Auto-Save
 export interface TenderSafetyFileDraftState {
   version: number;
@@ -325,6 +364,7 @@ export interface TenderSafetyFileDraftState {
   procurementPack?: ProcurementDocItem[];
   sectionReadiness?: Record<number, SectionReadinessState>;
   auditCloseOutLog?: AuditCloseOutLogState;
+  equipmentRegisters?: EquipmentRegisterSlot[];
   profile: {
     fullName: string;
     companyName: string;
